@@ -1,0 +1,991 @@
+```html
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=no">
+    <title>LISEUSE — Interface optimisée</title>
+    <!-- Chargement de Tailwind CSS pour la mise en page responsive -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chargement de Tesseract.js (OCR 100% côté client via CDN) -->
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    <style>
+        /* Palette fort contraste noir / blanc / jaune */
+        :root {
+            --bg-main: #000000;
+            --bg-card: #111111;
+            --text-main: #FFFFFF;
+            --accent-yellow: #FFD600;
+            --accent-yellow-hover: #FFE44D;
+        }
+
+        html, body {
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-main);
+            color: var(--text-main);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            -webkit-font-smoothing: antialiased;
+            overflow: hidden; /* Empêche le scroll parasite sur l'écran principal */
+            touch-action: manipulation;
+        }
+
+        /* Focus très visible pour l'accessibilité */
+        button:focus-visible, input:focus-visible, select:focus-visible {
+            outline: 4px solid var(--accent-yellow);
+            outline-offset: 2px;
+        }
+
+        /* Curseur de vitesse agrandi */
+        input[type="range"] {
+            height: 12px;
+            border-radius: 999px;
+            background: #333333;
+            accent-color: #FFD600;
+        }
+
+        /* Effet tactile franc */
+        .tap-active:active {
+            transform: scale(0.97);
+            filter: brightness(1.1);
+        }
+
+        /* Empêche la sélection accidentelle lors du swipe sur le sélecteur de pages */
+        .no-select {
+            user-select: none;
+            -webkit-user-select: none;
+        }
+    </style>
+</head>
+<body class="h-screen w-screen flex flex-col bg-black text-white overflow-hidden">
+
+    <!-- Input caché multi-sélection pour la photothèque -->
+    <input
+        type="file"
+        id="galleryInput"
+        accept="image/*"
+        multiple
+        class="hidden"
+        aria-label="Sélectionner une ou plusieurs pages dans la photothèque"
+    >
+
+    <!-- ============================================================
+         ÉCRAN PRINCIPAL (fidèle au croquis en 4 zones)
+         ============================================================ -->
+    <div class="w-full h-full max-w-xl mx-auto flex flex-col border-x-0 sm:border-x-4 border-white/20">
+
+        <!-- ZONE 1 : EN-TÊTE (Hamburger ☰ + Titre LISEUSE) -->
+        <header class="h-[11%] min-h-[68px] flex items-center border-b-4 border-white bg-black shrink-0">
+            <button
+                id="btnOpenMenu"
+                type="button"
+                aria-label="Ouvrir les paramètres et options"
+                class="h-full aspect-square flex items-center justify-center border-r-4 border-white text-white hover:bg-[#1A1A1A] tap-active cursor-pointer shrink-0"
+            >
+                <svg class="w-10 h-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round">
+                    <line x1="3" y1="6" x2="21" y2="6"></line>
+                    <line x1="3" y1="12" x2="21" y2="12"></line>
+                    <line x1="3" y1="18" x2="21" y2="18"></line>
+                </svg>
+            </button>
+            <h1 class="flex-1 text-center text-3xl sm:text-4xl font-black tracking-widest uppercase pr-4 select-none">
+                LISEUSE
+            </h1>
+        </header>
+
+        <!-- ZONE 2 : SÉLECTEUR DE PAGES GÉANT (tap = photothèque, swipe = page préc/suiv) -->
+        <button
+            id="pageSelector"
+            type="button"
+            aria-label="Sélecteur de pages. Touchez pour choisir des photos dans la photothèque, ou glissez gauche droite pour changer de page."
+            class="h-[34%] w-full flex flex-col items-center justify-center border-b-4 border-white bg-[#0A0A0A] hover:bg-[#141414] tap-active cursor-pointer no-select relative overflow-hidden px-4"
+        >
+            <!-- État vide : Icône page + % -->
+            <div id="selectorEmpty" class="flex items-center justify-center gap-6 sm:gap-8">
+                <svg class="w-24 h-24 sm:w-28 sm:h-28 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                    <polyline points="14 2 14 8 20 8"></polyline>
+                    <line x1="8" y1="13" x2="16" y2="13"></line>
+                    <line x1="8" y1="17" x2="14" y2="17"></line>
+                </svg>
+                <span class="text-6xl sm:text-7xl font-black text-[#FFD600]">%</span>
+            </div>
+
+            <!-- État chargement OCR : pourcentage géant -->
+            <div id="selectorLoading" class="hidden flex-col items-center justify-center gap-2">
+                <span id="loadingPercent" class="text-6xl sm:text-7xl font-black text-[#FFD600]">0%</span>
+                <span id="loadingLabel" class="text-lg sm:text-xl font-bold text-white uppercase tracking-wide">
+                    Analyse...
+                </span>
+            </div>
+
+            <!-- État pages prêtes : affichage géant 3/10 -->
+            <div id="selectorPages" class="hidden flex-col items-center justify-center gap-1">
+                <span id="pageCounter" class="text-7xl sm:text-8xl font-black tracking-tight text-white">1/1</span>
+                <span id="swipeHint" class="hidden text-base sm:text-lg font-bold text-[#FFD600] uppercase tracking-wider">
+                    ◀ Glisser ▶
+                </span>
+            </div>
+        </button>
+
+        <!-- ZONE 3 : RETOUR / AVANCE RAPIDE (+/- 10 secondes) -->
+        <div class="h-[23%] w-full grid grid-cols-2 border-b-4 border-white shrink-0">
+            <button
+                id="btnRewind10"
+                type="button"
+                aria-label="Reculer de 10 secondes"
+                class="h-full w-full flex flex-col items-center justify-center border-r-4 border-white bg-[#111111] hover:bg-[#1E1E1E] text-white tap-active cursor-pointer"
+            >
+                <svg class="w-16 h-16 sm:w-20 sm:h-20" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M11 18V6l-8.5 6 8.5 6zm.5-6l8.5 6V6l-8.5 6z"/>
+                </svg>
+                <span class="text-lg sm:text-xl font-extrabold tracking-wide -mt-1">-10 s</span>
+            </button>
+
+            <button
+                id="btnForward10"
+                type="button"
+                aria-label="Avancer de 10 secondes"
+                class="h-full w-full flex flex-col items-center justify-center bg-[#111111] hover:bg-[#1E1E1E] text-white tap-active cursor-pointer"
+            >
+                <svg class="w-16 h-16 sm:w-20 sm:h-20" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6z"/>
+                </svg>
+                <span class="text-lg sm:text-xl font-extrabold tracking-wide -mt-1">+10 s</span>
+            </button>
+        </div>
+
+        <!-- ZONE 4 : ÉNORME BOUTON LECTURE (▶) / PAUSE (⏸) -->
+        <button
+            id="btnPlayPause"
+            type="button"
+            aria-label="Lire ou mettre en pause"
+            class="h-[32%] w-full flex items-center justify-center bg-[#FFD600] hover:bg-[#FFE44D] text-black tap-active cursor-pointer shrink-0"
+        >
+            <!-- Icône Play -->
+            <svg id="iconPlay" class="w-28 h-28 sm:w-32 sm:h-32 ml-3" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M8 5v14l11-7z"/>
+            </svg>
+            <!-- Icône Pause (masquée par défaut) -->
+            <svg id="iconPause" class="hidden w-28 h-28 sm:w-32 sm:h-32" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>
+            </svg>
+        </button>
+    </div>
+
+    <!-- ============================================================
+         TIROIR PARAMÈTRES & OPTIONS (tout le reste est ici)
+         ============================================================ -->
+    <div
+        id="settingsModal"
+        class="hidden fixed inset-0 z-50 bg-black/95 flex flex-col"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Paramètres et options"
+    >
+        <!-- En-tête du tiroir -->
+        <div class="flex items-center justify-between px-5 py-4 border-b-4 border-[#FFD600] bg-black shrink-0">
+            <h2 class="text-2xl font-black text-[#FFD600] uppercase tracking-wide">
+                ⚙️ Paramètres
+            </h2>
+            <button
+                id="btnCloseMenu"
+                type="button"
+                class="min-w-[60px] min-h-[52px] px-4 rounded-xl bg-[#1A1A1A] hover:bg-[#2A2A2A] text-white border-2 border-white font-bold text-xl cursor-pointer"
+            >
+                Fermer
+            </button>
+        </div>
+
+        <!-- Contenu scrollable des options -->
+        <div class="flex-1 overflow-y-auto px-5 py-6 max-w-2xl w-full mx-auto flex flex-col gap-6 text-lg">
+
+            <!-- Message d'état / retour -->
+            <div class="rounded-2xl bg-[#111111] border-2 border-[#444444] p-4">
+                <p id="statusMessage" class="text-lg font-bold text-[#FFD600]">
+                    Prêt. Touchez la zone % pour sélectionner des pages.
+                </p>
+            </div>
+
+            <!-- Actions rapides : Caméra en direct & Photothèque -->
+            <div class="flex flex-col gap-3">
+                <h3 class="font-bold text-white text-xl">Ajouter des pages</h3>
+                <button
+                    id="btnOpenCamera"
+                    type="button"
+                    class="w-full min-h-[64px] px-5 py-4 rounded-2xl bg-[#FFD600] hover:bg-[#FFE44D] text-black font-extrabold text-xl flex items-center justify-center gap-3 cursor-pointer"
+                >
+                    <span aria-hidden="true" class="text-2xl">📷</span>
+                    <span>Prendre une photo (caméra)</span>
+                </button>
+                <button
+                    id="btnGalleryMenu"
+                    type="button"
+                    class="w-full min-h-[58px] px-5 py-3 rounded-2xl bg-[#1A1A1A] hover:bg-[#2A2A2A] text-white border-2 border-white font-bold text-lg cursor-pointer"
+                >
+                    Choisir plusieurs pages (photothèque)
+                </button>
+                <button
+                    id="btnSampleText"
+                    type="button"
+                    class="w-full min-h-[54px] px-5 py-3 rounded-2xl bg-[#1A1A1A] hover:bg-[#2A2A2A] text-[#FFD600] border border-[#FFD600] font-bold text-lg cursor-pointer"
+                >
+                    Charger un exemple (3 pages de test)
+                </button>
+                <button
+                    id="btnClear"
+                    type="button"
+                    class="w-full min-h-[52px] px-5 py-3 rounded-2xl bg-[#1A1A1A] hover:bg-[#2A2A2A] text-[#FF6B6B] border border-[#FF6B6B] font-bold text-lg cursor-pointer"
+                >
+                    Tout effacer
+                </button>
+            </div>
+
+            <!-- Aperçu du texte de la page courante -->
+            <div class="pt-4 border-t border-[#333333] flex flex-col gap-3">
+                <div class="flex items-center justify-between">
+                    <h3 class="font-bold text-white text-xl">Texte de la page</h3>
+                    <div class="flex gap-2">
+                        <button id="btnFontMinus" type="button" class="px-4 py-2 rounded-lg bg-[#1A1A1A] border border-white font-bold">A-</button>
+                        <button id="btnFontPlus" type="button" class="px-4 py-2 rounded-lg bg-[#1A1A1A] border border-white font-bold">A+</button>
+                    </div>
+                </div>
+                <div
+                    id="extractedText"
+                    class="w-full min-h-[120px] max-h-[260px] overflow-y-auto rounded-2xl bg-[#0A0A0A] border-2 border-[#333333] p-4 text-white leading-relaxed whitespace-pre-wrap"
+                    style="font-size: 20px;"
+                >
+                    <p class="text-[#999999] italic">Aucun texte chargé pour le moment.</p>
+                </div>
+            </div>
+
+            <!-- Voix & Vitesse -->
+            <div class="pt-4 border-t border-[#333333] flex flex-col gap-4">
+                <h3 class="font-bold text-white text-xl">Voix de lecture</h3>
+                <div class="flex flex-col gap-2">
+                    <label for="voiceSelect" class="font-semibold text-[#DDDDDD]">
+                        Voix du téléphone (Français) :
+                    </label>
+                    <select
+                        id="voiceSelect"
+                        class="w-full p-3 rounded-xl bg-black text-white border-2 border-[#666666] text-lg focus:border-[#FFD600]"
+                    >
+                        <option value="">Chargement des voix françaises...</option>
+                    </select>
+                </div>
+
+                <div class="flex flex-col gap-2">
+                    <div class="flex justify-between items-center">
+                        <label for="rateSlider" class="font-semibold text-[#DDDDDD]">Vitesse de lecture :</label>
+                        <span id="rateValue" class="font-extrabold text-[#FFD600] text-xl">0.9x</span>
+                    </div>
+                    <input
+                        type="range"
+                        id="rateSlider"
+                        min="0.7"
+                        max="1.3"
+                        step="0.05"
+                        value="0.9"
+                        class="w-full cursor-pointer"
+                    >
+                </div>
+            </div>
+
+            <!-- Clés API optionnelles -->
+            <div class="pt-4 border-t border-[#333333] flex flex-col gap-3 pb-8">
+                <h3 class="font-bold text-[#FFD600] text-xl">✨ Qualité supérieure (Optionnel)</h3>
+                <p class="text-sm text-[#BBBBBB]">
+                    Sans clé, l'app reste 100 % gratuite (Tesseract + voix du téléphone). Les clés restent enregistrées uniquement sur ce téléphone.
+                </p>
+
+                <div class="flex flex-col gap-1">
+                    <label for="geminiApiKey" class="font-bold text-white text-base">
+                        Clé API Google Gemini (lecture photo sans erreur) :
+                    </label>
+                    <label class="flex items-center gap-3 py-1 text-base text-[#DDDDDD] cursor-pointer">
+                        <input
+                            type="checkbox"
+                            id="useGeminiApi"
+                            class="w-6 h-6 accent-[#FFD600] cursor-pointer"
+                        >
+                        <span>Utiliser l'API Gemini (sinon Tesseract gratuit)</span>
+                    </label>
+                    <input
+                        type="password"
+                        id="geminiApiKey"
+                        placeholder="AIza..."
+                        autocomplete="off"
+                        class="w-full p-3 rounded-xl bg-black text-white border-2 border-[#666666] text-base focus:border-[#FFD600]"
+                    >
+                </div>
+
+                <div class="flex flex-col gap-1">
+                    <label for="openaiApiKey" class="font-bold text-white text-base">
+                        Clé API OpenAI (voix humaine chaleureuse) :
+                    </label>
+                    <label class="flex items-center gap-3 py-1 text-base text-[#DDDDDD] cursor-pointer">
+                        <input
+                            type="checkbox"
+                            id="useOpenaiApi"
+                            class="w-6 h-6 accent-[#FFD600] cursor-pointer"
+                        >
+                        <span>Utiliser l'API OpenAI (sinon voix du téléphone)</span>
+                    </label>
+                    <input
+                        type="password"
+                        id="openaiApiKey"
+                        placeholder="sk-..."
+                        autocomplete="off"
+                        class="w-full p-3 rounded-xl bg-black text-white border-2 border-[#666666] text-base focus:border-[#FFD600]"
+                    >
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL CAMÉRA EN DIRECT -->
+    <div
+        id="cameraModal"
+        class="hidden fixed inset-0 z-[100] bg-black flex flex-col justify-between p-4 sm:p-6"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Caméra en direct"
+    >
+        <div class="w-full text-center pb-3">
+            <p class="text-xl sm:text-2xl font-extrabold text-[#FFD600]">
+                Placez la page bien au centre de l'écran
+            </p>
+        </div>
+
+        <div class="relative flex-1 w-full max-w-2xl mx-auto flex items-center justify-center overflow-hidden rounded-2xl border-4 border-[#FFD600] bg-[#111111]">
+            <video id="cameraVideo" autoplay playsinline muted class="w-full h-full object-cover"></video>
+            <div class="pointer-events-none absolute inset-4 border-2 border-dashed border-[#FFD600]/60 rounded-xl"></div>
+        </div>
+
+        <canvas id="captureCanvas" class="hidden"></canvas>
+
+        <div class="w-full max-w-2xl mx-auto pt-4 flex flex-col gap-3">
+            <button
+                id="btnCapture"
+                type="button"
+                class="w-full min-h-[80px] px-6 py-4 rounded-2xl bg-[#FFD600] hover:bg-[#FFE44D] text-black font-extrabold text-2xl flex items-center justify-center gap-3 cursor-pointer"
+            >
+                <span aria-hidden="true" class="text-3xl">📸</span>
+                <span>PRENDRE LA PHOTO</span>
+            </button>
+            <button
+                id="btnCancelCamera"
+                type="button"
+                class="w-full min-h-[60px] px-6 py-3 rounded-2xl bg-[#1A1A1A] hover:bg-[#2A2A2A] text-white font-bold text-xl border-2 border-white cursor-pointer"
+            >
+                ANNULER
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * LISEUSE — Interface ultra-épurée en 4 zones + multi-pages + swipe + -10s/+10s.
+         */
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- Références DOM ---
+            const btnOpenMenu = document.getElementById('btnOpenMenu');
+            const btnCloseMenu = document.getElementById('btnCloseMenu');
+            const settingsModal = document.getElementById('settingsModal');
+
+            const galleryInput = document.getElementById('galleryInput');
+            const pageSelector = document.getElementById('pageSelector');
+            const selectorEmpty = document.getElementById('selectorEmpty');
+            const selectorLoading = document.getElementById('selectorLoading');
+            const loadingPercent = document.getElementById('loadingPercent');
+            const loadingLabel = document.getElementById('loadingLabel');
+            const selectorPages = document.getElementById('selectorPages');
+            const pageCounter = document.getElementById('pageCounter');
+            const swipeHint = document.getElementById('swipeHint');
+
+            const btnRewind10 = document.getElementById('btnRewind10');
+            const btnForward10 = document.getElementById('btnForward10');
+            const btnPlayPause = document.getElementById('btnPlayPause');
+            const iconPlay = document.getElementById('iconPlay');
+            const iconPause = document.getElementById('iconPause');
+
+            const btnOpenCamera = document.getElementById('btnOpenCamera');
+            const btnGalleryMenu = document.getElementById('btnGalleryMenu');
+            const btnSampleText = document.getElementById('btnSampleText');
+            const btnClear = document.getElementById('btnClear');
+            const btnFontMinus = document.getElementById('btnFontMinus');
+            const btnFontPlus = document.getElementById('btnFontPlus');
+            const extractedTextEl = document.getElementById('extractedText');
+            const statusMessage = document.getElementById('statusMessage');
+
+            const voiceSelect = document.getElementById('voiceSelect');
+            const rateSlider = document.getElementById('rateSlider');
+            const rateValue = document.getElementById('rateValue');
+            const geminiApiKeyInput = document.getElementById('geminiApiKey');
+            const openaiApiKeyInput = document.getElementById('openaiApiKey');
+            const useGeminiApiCheckbox = document.getElementById('useGeminiApi');
+            const useOpenaiApiCheckbox = document.getElementById('useOpenaiApi');
+
+            const cameraModal = document.getElementById('cameraModal');
+            const cameraVideo = document.getElementById('cameraVideo');
+            const captureCanvas = document.getElementById('captureCanvas');
+            const btnCapture = document.getElementById('btnCapture');
+            const btnCancelCamera = document.getElementById('btnCancelCamera');
+
+            // --- État de l'application ---
+            let pages = [];            // Tableau des textes extraits (1 entrée par page)
+            let currentPageIndex = 0;  // Index de la page affichée/lue
+            let currentFontSize = 20;
+            let isSpeaking = false;
+            let isPaused = false;
+            let isAnalyzing = false;
+            let currentAudio = null;   // Lecteur HTML5 pour OpenAI TTS
+            let currentCharIndex = 0;  // Position approximative pour la synthèse native (-10s/+10s)
+            let frenchVoices = [];
+            let mediaStream = null;
+
+            // --- Clés API persistées localement ---
+            geminiApiKeyInput.value = localStorage.getItem('liseuse_gemini_key') || '';
+            openaiApiKeyInput.value = localStorage.getItem('liseuse_openai_key') || '';
+            useGeminiApiCheckbox.checked = localStorage.getItem('liseuse_use_gemini') !== 'false';
+            useOpenaiApiCheckbox.checked = localStorage.getItem('liseuse_use_openai') !== 'false';
+
+            geminiApiKeyInput.addEventListener('change', () => {
+                localStorage.setItem('liseuse_gemini_key', geminiApiKeyInput.value.trim());
+            });
+            openaiApiKeyInput.addEventListener('change', () => {
+                localStorage.setItem('liseuse_openai_key', openaiApiKeyInput.value.trim());
+            });
+            useGeminiApiCheckbox.addEventListener('change', () => {
+                localStorage.setItem('liseuse_use_gemini', useGeminiApiCheckbox.checked ? 'true' : 'false');
+            });
+            useOpenaiApiCheckbox.addEventListener('change', () => {
+                localStorage.setItem('liseuse_use_openai', useOpenaiApiCheckbox.checked ? 'true' : 'false');
+            });
+
+            // --- Utilitaires d'affichage ---
+            function setStatus(message, isError = false) {
+                statusMessage.textContent = message;
+                statusMessage.style.color = isError ? '#FF6B6B' : '#FFD600';
+            }
+
+            function updatePlayButton(playing) {
+                if (playing) {
+                    iconPlay.classList.add('hidden');
+                    iconPause.classList.remove('hidden');
+                } else {
+                    iconPause.classList.add('hidden');
+                    iconPlay.classList.remove('hidden');
+                }
+            }
+
+            function updatePageSelectorUI() {
+                if (isAnalyzing) {
+                    selectorEmpty.classList.add('hidden');
+                    selectorPages.classList.add('hidden');
+                    selectorLoading.classList.remove('hidden');
+                    selectorLoading.classList.add('flex');
+                    return;
+                }
+
+                selectorLoading.classList.add('hidden');
+                selectorLoading.classList.remove('flex');
+
+                if (pages.length === 0) {
+                    selectorPages.classList.add('hidden');
+                    selectorPages.classList.remove('flex');
+                    selectorEmpty.classList.remove('hidden');
+                    extractedTextEl.innerHTML = '<p class="text-[#999999] italic">Aucun texte chargé pour le moment.</p>';
+                    return;
+                }
+
+                selectorEmpty.classList.add('hidden');
+                selectorPages.classList.remove('hidden');
+                selectorPages.classList.add('flex');
+                pageCounter.textContent = `${currentPageIndex + 1}/${pages.length}`;
+
+                if (pages.length > 1) {
+                    swipeHint.classList.remove('hidden');
+                } else {
+                    swipeHint.classList.add('hidden');
+                }
+
+                extractedTextEl.textContent = pages[currentPageIndex] || '';
+            }
+
+            function setLoadingProgress(percent, label = 'Analyse...') {
+                const p = Math.min(100, Math.max(0, Math.round(percent)));
+                loadingPercent.textContent = `${p}%`;
+                loadingLabel.textContent = label;
+            }
+
+            function getCurrentText() {
+                return pages[currentPageIndex] || '';
+            }
+
+            // --- Menu Paramètres ---
+            btnOpenMenu.addEventListener('click', () => settingsModal.classList.remove('hidden'));
+            btnCloseMenu.addEventListener('click', () => settingsModal.classList.add('hidden'));
+
+            btnFontMinus.addEventListener('click', () => {
+                if (currentFontSize > 16) {
+                    currentFontSize -= 2;
+                    extractedTextEl.style.fontSize = currentFontSize + 'px';
+                }
+            });
+            btnFontPlus.addEventListener('click', () => {
+                if (currentFontSize < 44) {
+                    currentFontSize += 2;
+                    extractedTextEl.style.fontSize = currentFontSize + 'px';
+                }
+            });
+
+            // --- Voix françaises (Web Speech API) ---
+            function loadFrenchVoices() {
+                if (!('speechSynthesis' in window)) {
+                    voiceSelect.innerHTML = '<option value="">Synthèse vocale non prise en charge</option>';
+                    return;
+                }
+                const allVoices = window.speechSynthesis.getVoices();
+                frenchVoices = allVoices.filter(v => v.lang && v.lang.toLowerCase().startsWith('fr'));
+                voiceSelect.innerHTML = '';
+
+                if (frenchVoices.length === 0) {
+                    const opt = document.createElement('option');
+                    opt.value = '';
+                    opt.textContent = 'Voix française par défaut';
+                    voiceSelect.appendChild(opt);
+                    return;
+                }
+
+                frenchVoices.sort((a, b) => {
+                    const aScore = /amelior|enhanced|premium|natural|thomas|audrey|amelie/i.test(a.name) ? -1 : 0;
+                    const bScore = /amelior|enhanced|premium|natural|thomas|audrey|amelie/i.test(b.name) ? -1 : 0;
+                    return aScore - bScore;
+                });
+
+                frenchVoices.forEach((voice, idx) => {
+                    const option = document.createElement('option');
+                    option.value = idx;
+                    option.textContent = `${voice.name} (${voice.lang})`;
+                    voiceSelect.appendChild(option);
+                });
+            }
+
+            if ('speechSynthesis' in window) {
+                loadFrenchVoices();
+                window.speechSynthesis.onvoiceschanged = loadFrenchVoices;
+            }
+
+            rateSlider.addEventListener('input', () => {
+                rateValue.textContent = parseFloat(rateSlider.value).toFixed(2).replace(/\.00$/, '.0') + 'x';
+            });
+
+            // --- Lecture audio & sauts +/- 10 secondes ---
+            function stopSpeech() {
+                if ('speechSynthesis' in window) {
+                    window.speechSynthesis.cancel();
+                }
+                if (currentAudio) {
+                    currentAudio.pause();
+                    currentAudio.currentTime = 0;
+                    currentAudio = null;
+                }
+                isSpeaking = false;
+                isPaused = false;
+                currentCharIndex = 0;
+                updatePlayButton(false);
+            }
+
+            function speakNativeFrom(startIndex = 0) {
+                const text = getCurrentText();
+                if (!text || !('speechSynthesis' in window)) {
+                    setStatus('Synthèse vocale non disponible sur ce navigateur.', true);
+                    return;
+                }
+
+                const safeIndex = Math.max(0, Math.min(text.length - 1, startIndex));
+                currentCharIndex = safeIndex;
+                const slice = text.slice(safeIndex);
+
+                const doSpeak = () => {
+                    const utterance = new SpeechSynthesisUtterance(slice);
+                    utterance.lang = 'fr-FR';
+                    utterance.rate = parseFloat(rateSlider.value) || 0.9;
+                    utterance.volume = 1;
+
+                    const selectedIdx = voiceSelect.value;
+                    if (selectedIdx !== '' && frenchVoices[selectedIdx]) {
+                        utterance.voice = frenchVoices[selectedIdx];
+                    }
+
+                    utterance.onboundary = (event) => {
+                        if (event.name === 'word' && typeof event.charIndex === 'number') {
+                            currentCharIndex = safeIndex + event.charIndex;
+                        }
+                    };
+
+                    utterance.onstart = () => {
+                        isSpeaking = true;
+                        isPaused = false;
+                        updatePlayButton(true);
+                    };
+
+                    utterance.onend = () => {
+                        isSpeaking = false;
+                        isPaused = false;
+                        currentCharIndex = 0;
+                        updatePlayButton(false);
+                    };
+
+                    utterance.onerror = (event) => {
+                        if (event.error === 'canceled' || event.error === 'interrupted') return;
+                        isSpeaking = false;
+                        isPaused = false;
+                        updatePlayButton(false);
+                        setStatus('Erreur pendant la lecture vocale.', true);
+                    };
+
+                    // On bascule l'icône tout de suite pour un retour visuel immédiat sur Android
+                    isSpeaking = true;
+                    isPaused = false;
+                    updatePlayButton(true);
+
+                    window.speechSynthesis.speak(utterance);
+                };
+
+                // Sur Safari / iOS, un court délai après cancel() évite que la lecture ne soit muette
+                if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+                    window.speechSynthesis.cancel();
+                    setTimeout(doSpeak, 60);
+                } else {
+                    doSpeak();
+                }
+            }
+
+            async function startSpeech() {
+                const text = getCurrentText();
+                if (!text) {
+                    setStatus('Aucune page chargée. Touchez % pour choisir des photos.', true);
+                    return;
+                }
+
+                const openaiKey = (openaiApiKeyInput.value || '').trim();
+                if (useOpenaiApiCheckbox.checked && openaiKey) {
+                    try {
+                        setStatus('Génération de la voix OpenAI...');
+                        updatePlayButton(true);
+                        const resp = await fetch('https://api.openai.com/v1/audio/speech', {
+                            method: 'POST',
+                            headers: {
+                                'Authorization': `Bearer ${openaiKey}`,
+                                'Content-Type': 'application/json'
+                            },
+                            body: JSON.stringify({
+                                model: 'tts-1',
+                                voice: 'nova',
+                                input: text.slice(0, 4096),
+                                speed: parseFloat(rateSlider.value) || 0.9
+                            })
+                        });
+                        if (!resp.ok) throw new Error(`OpenAI TTS (${resp.status})`);
+                        const blob = await resp.blob();
+                        const url = URL.createObjectURL(blob);
+                        currentAudio = new Audio(url);
+                        currentAudio.onplay = () => {
+                            isSpeaking = true;
+                            isPaused = false;
+                            updatePlayButton(true);
+                        };
+                        currentAudio.onended = () => {
+                            URL.revokeObjectURL(url);
+                            isSpeaking = false;
+                            isPaused = false;
+                            currentAudio = null;
+                            updatePlayButton(false);
+                        };
+                        currentAudio.onerror = () => {
+                            URL.revokeObjectURL(url);
+                            isSpeaking = false;
+                            isPaused = false;
+                            currentAudio = null;
+                            updatePlayButton(false);
+                            setStatus('Erreur de lecture audio OpenAI.', true);
+                        };
+                        await currentAudio.play();
+                        return;
+                    } catch (err) {
+                        console.error(err);
+                        setStatus(`OpenAI indisponible (${err.message}), bascule vers la voix du téléphone.`);
+                    }
+                }
+
+                // Voix native du téléphone (gratuit)
+                speakNativeFrom(0);
+            }
+
+            function togglePlayPause() {
+                if (!getCurrentText()) {
+                    setStatus('Aucune page chargée. Touchez % pour choisir des photos.', true);
+                    return;
+                }
+
+                // Cas audio OpenAI TTS
+                if (currentAudio) {
+                    if (isPaused) {
+                        currentAudio.play();
+                        isPaused = false;
+                        isSpeaking = true;
+                        updatePlayButton(true);
+                    } else {
+                        currentAudio.pause();
+                        isPaused = true;
+                        isSpeaking = false;
+                        updatePlayButton(false);
+                    }
+                    return;
+                }
+
+                // Cas synthèse vocale native
+                if (isSpeaking && !isPaused) {
+                    window.speechSynthesis.pause();
+                    isPaused = true;
+                    isSpeaking = false;
+                    updatePlayButton(false);
+                } else if (isPaused) {
+                    window.speechSynthesis.resume();
+                    isPaused = false;
+                    isSpeaking = true;
+                    updatePlayButton(true);
+                } else {
+                    startSpeech();
+                }
+            }
+
+            function seekRelative(seconds) {
+                if (!getCurrentText()) return;
+
+                if (currentAudio) {
+                    const target = Math.max(0, Math.min(currentAudio.duration || 0, currentAudio.currentTime + seconds));
+                    currentAudio.currentTime = target;
+                    return;
+                }
+
+                const text = getCurrentText();
+                const charsPerSec = 15 * (parseFloat(rateSlider.value) || 0.9);
+                const nextIndex = Math.max(0, Math.min(text.length - 1, Math.round(currentCharIndex + seconds * charsPerSec)));
+                speakNativeFrom(nextIndex);
+            }
+
+            btnPlayPause.addEventListener('click', togglePlayPause);
+            btnRewind10.addEventListener('click', () => seekRelative(-10));
+            btnForward10.addEventListener('click', () => seekRelative(10));
+
+            // --- Swipe gauche / droite sur le sélecteur de pages ---
+            let touchStartX = 0;
+            let touchStartY = 0;
+            let swipeTriggered = false;
+
+            pageSelector.addEventListener('touchstart', (e) => {
+                if (!e.touches.length) return;
+                touchStartX = e.touches[0].clientX;
+                touchStartY = e.touches[0].clientY;
+                swipeTriggered = false;
+            }, { passive: true });
+
+            pageSelector.addEventListener('touchend', (e) => {
+                if (pages.length <= 1 || !e.changedTouches.length) return;
+                const dx = e.changedTouches[0].clientX - touchStartX;
+                const dy = e.changedTouches[0].clientY - touchStartY;
+
+                if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) {
+                    swipeTriggered = true;
+                    stopSpeech();
+                    if (dx < 0) {
+                        // Glisser vers la gauche -> page suivante
+                        currentPageIndex = (currentPageIndex + 1) % pages.length;
+                    } else {
+                        // Glisser vers la droite -> page précédente
+                        currentPageIndex = (currentPageIndex - 1 + pages.length) % pages.length;
+                    }
+                    updatePageSelectorUI();
+                    setStatus(`Page ${currentPageIndex + 1} sur ${pages.length} affichée.`);
+                }
+            }, { passive: true });
+
+            // Tap simple sur le sélecteur = ouvrir la photothèque
+            pageSelector.addEventListener('click', () => {
+                if (swipeTriggered) {
+                    swipeTriggered = false;
+                    return;
+                }
+                if (isAnalyzing) return;
+                galleryInput.click();
+            });
+
+            btnGalleryMenu.addEventListener('click', () => {
+                settingsModal.classList.add('hidden');
+                galleryInput.click();
+            });
+
+            // --- Conversion image en Base64 pour Gemini ---
+            function fileToBase64(file) {
+                return new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = () => resolve((reader.result || '').toString().split(',')[1]);
+                    reader.onerror = reject;
+                    reader.readAsDataURL(file);
+                });
+            }
+
+            // --- Extraction du texte (Gemini si clé renseignée, sinon Tesseract.js) ---
+            async function extractTextFromFile(file, onProgress) {
+                const geminiKey = (geminiApiKeyInput.value || '').trim();
+                if (useGeminiApiCheckbox.checked && geminiKey) {
+                    if (onProgress) onProgress(0.3);
+                    const base64Data = await fileToBase64(file);
+                    const mimeType = file.type || 'image/jpeg';
+                    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(geminiKey)}`;
+                    const resp = await fetch(endpoint, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            contents: [{
+                                parts: [
+                                    { text: 'Extrais uniquement le texte de cette page de livre ou de magazine en français. Recolle les mots coupés en fin de ligne, ignore le numéro de page et ne rajoute aucun commentaire.' },
+                                    { inline_data: { mime_type: mimeType, data: base64Data } }
+                                ]
+                            }]
+                        })
+                    });
+                    if (!resp.ok) {
+                        throw new Error(`Gemini (${resp.status})`);
+                    }
+                    const data = await resp.json();
+                    if (onProgress) onProgress(1);
+                    return (data?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
+                }
+
+                // Solution locale gratuite (Tesseract.js)
+                const result = await Tesseract.recognize(file, 'fra', {
+                    logger: (m) => {
+                        if (m.status === 'recognizing text' && typeof m.progress === 'number' && onProgress) {
+                            onProgress(m.progress);
+                        }
+                    }
+                });
+                return (result?.data?.text || '').trim();
+            }
+
+            // --- Traitement de plusieurs pages sélectionnées ---
+            async function handleMultipleFiles(fileList) {
+                const files = Array.from(fileList || []);
+                if (files.length === 0) return;
+
+                stopSpeech();
+                isAnalyzing = true;
+                pages = [];
+                currentPageIndex = 0;
+                updatePageSelectorUI();
+                setLoadingProgress(0, `Page 1/${files.length}`);
+
+                try {
+                    for (let i = 0; i < files.length; i++) {
+                        const text = await extractTextFromFile(files[i], (p) => {
+                            const globalPct = ((i + p) / files.length) * 100;
+                            setLoadingProgress(globalPct, `Page ${i + 1}/${files.length}`);
+                        });
+                        pages.push(text || 'Aucun texte détecté sur cette page.');
+                    }
+                    setStatus(`${pages.length} page(s) prête(s). Touchez Lecture.`);
+                } catch (err) {
+                    console.error(err);
+                    const detail = (err && err.message) ? err.message : 'Erreur inconnue';
+                    setStatus(`Erreur d'analyse : ${detail}`, true);
+                } finally {
+                    isAnalyzing = false;
+                    updatePageSelectorUI();
+                    galleryInput.value = '';
+                }
+            }
+
+            galleryInput.addEventListener('change', (e) => {
+                handleMultipleFiles(e.target.files);
+            });
+
+            // --- Caméra en direct (accessible depuis le menu) ---
+            function stopCameraStream() {
+                if (mediaStream) {
+                    mediaStream.getTracks().forEach(t => t.stop());
+                    mediaStream = null;
+                }
+                cameraVideo.srcObject = null;
+                cameraModal.classList.add('hidden');
+            }
+
+            btnOpenCamera.addEventListener('click', async () => {
+                settingsModal.classList.add('hidden');
+                stopSpeech();
+
+                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                    setStatus('Caméra indisponible (HTTPS requis). Utilisez la photothèque.', true);
+                    settingsModal.classList.remove('hidden');
+                    return;
+                }
+
+                try {
+                    mediaStream = await navigator.mediaDevices.getUserMedia({
+                        video: { facingMode: { ideal: 'environment' } },
+                        audio: false
+                    });
+                    cameraVideo.srcObject = mediaStream;
+                    cameraModal.classList.remove('hidden');
+                } catch (err) {
+                    console.error(err);
+                    setStatus('Autorisation caméra refusée.', true);
+                    settingsModal.classList.remove('hidden');
+                }
+            });
+
+            btnCancelCamera.addEventListener('click', stopCameraStream);
+
+            btnCapture.addEventListener('click', () => {
+                if (!mediaStream || !cameraVideo.videoWidth) return;
+                captureCanvas.width = cameraVideo.videoWidth;
+                captureCanvas.height = cameraVideo.videoHeight;
+                captureCanvas.getContext('2d').drawImage(cameraVideo, 0, 0, captureCanvas.width, captureCanvas.height);
+                stopCameraStream();
+                captureCanvas.toBlob((blob) => {
+                    if (blob) handleMultipleFiles([blob]);
+                }, 'image/jpeg', 0.9);
+            });
+
+            // --- Exemple 3 pages pour tester immédiatement le swipe, la lecture et les sauts +/- 10 s ---
+            btnSampleText.addEventListener('click', () => {
+                stopSpeech();
+                pages = [
+                    "Page 1. Le matin, le soleil se lève doucement sur la mer calme et projette de longs reflets dorés à travers les volets entrouverts. L'air est frais, léger, et l'on entend seulement le chant lointain des mouettes et le clapotis régulier des vagues contre le rivage. Dans la maison encore silencieuse, l'odeur du café chaud commence à se répandre depuis la cuisine. C'est ce moment suspendu de la journée où tout semble simple, paisible et sans hâte, idéal pour écouter le début d'un bon roman tranquillement installé dans son fauteuil préféré.",
+                    "Page 2. Au bout du jardin, le vieux sentier de pierre serpente entre les haies de romarin, les figuiers et les murets blanchis par le soleil d'été. Jadis, les habitants du village empruntaient ce chemin chaque matin pour descendre vers le petit port, chargés de paniers en osier remplis de légumes du potager et de fleurs fraîchement coupées. Aujourd'hui encore, lorsqu'on s'y promène en fin d'après-midi, la lumière rasante réchauffe les pierres et le parfum des pins maritimes embaume l'air salin venu de l'océan.",
+                    "Page 3. Vers le soir, les lumières du village s'allument une à une le long du quai, se reflétant dans l'eau sombre comme autant de petites étoiles tremblantes. Les bateaux de pêche rentrent doucement à l'abri des digues et le vent tombe presque complètement. C'est l'heure des conversations tranquilles autour d'une table, du silence retrouvé et du plaisir simple de se laisser porter par une histoire. Vous pouvez maintenant tester les boutons moins dix secondes et plus dix secondes, ou glisser sur le compteur en haut pour revenir à la première page."
+                ];
+                currentPageIndex = 0;
+                updatePageSelectorUI();
+                setStatus('3 pages d\'exemple longues chargées (env. 35 s chacune).');
+                settingsModal.classList.add('hidden');
+            });
+
+            // --- Tout effacer ---
+            btnClear.addEventListener('click', () => {
+                stopSpeech();
+                pages = [];
+                currentPageIndex = 0;
+                updatePageSelectorUI();
+                setStatus('Prêt. Touchez la zone % pour sélectionner des pages.');
+                settingsModal.classList.add('hidden');
+            });
+        });
+    </script>
+</body>
+</html>
+```
