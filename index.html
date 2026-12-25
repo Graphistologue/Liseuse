@@ -383,7 +383,7 @@
                 </div>
 
                 <p class="text-xs text-[#777777] text-center pt-4">
-                    Version v2.8 — Voix chaleureuse Gemini TTS + plein écran 100dvh
+                    Version v2.9 — Cache audio + anti-superposition Gemini TTS
                 </p>
             </div>
         </div>
@@ -510,6 +510,10 @@
             let isAnalyzing = false;
             let currentAudio = null;   // Lecteur HTML5 pour Gemini TTS ou OpenAI TTS
             let currentCharIndex = 0;  // Position approximative pour la synthèse native (-10s/+10s)
+            let isFetchingAudio = false; // Vrai pendant que Gemini/OpenAI prépare l'audio
+            let speechRequestId = 0;   // Compteur anti-superposition (invalide les anciennes requêtes)
+            let activeAbortController = null; // Permet d'annuler proprement une requête en cours
+            let audioCache = new Map(); // Cache mémoire : "pageIndex:voiceName" -> Blob WAV/MP3
             let frenchVoices = [];
             let mediaStream = null;
             let capturedBlobs = [];    // File des photos prises à la suite avec la caméra
@@ -712,9 +716,65 @@
 
             // --- Lecture audio & sauts +/- 10 secondes ---
             function stopSpeech() {
+                // Invalide immédiatement toute requête audio Gemini/OpenAI en cours
+                speechRequestId++;
+                if (activeAbortController) {
+                    activeAbortController.abort();
+                    activeAbortController = null;
+                }
+                isFetchingAudio = false;
+
                 if ('speechSynthesis' in window) {
                     window.speechSynthesis.cancel();
                 }
+                if (currentAudio) {
+                    currentAudio.pause();
+                    currentAudio.currentTime = 0;
+                    currentAudio = null;
+                }
+                isSpeaking = false;
+                isPaused = false;
+                currentCharIndex = 0;
+                updatePlayButton(false);
+            }
+
+            function playAudioBlob(blob, myRequestId) {
+                if (myRequestId !== speechRequestId) return Promise.resolve();
+                const url = URL.createObjectURL(blob);
+                const audio = new Audio(url);
+                currentAudio = audio;
+                audio.playbackRate = parseFloat(rateSlider.value) || 0.9;
+                audio.onplay = () => {
+                    if (myRequestId !== speechRequestId) {
+                        audio.pause();
+                        URL.revokeObjectURL(url);
+                        return;
+                    }
+                    isSpeaking = true;
+                    isPaused = false;
+                    updatePlayButton(true);
+                };
+                audio.onended = () => {
+                    URL.revokeObjectURL(url);
+                    if (currentAudio === audio) {
+                        isSpeaking = false;
+                        isPaused = false;
+                        currentAudio = null;
+                        updatePlayButton(false);
+                    }
+                };
+                audio.onerror = () => {
+                    URL.revokeObjectURL(url);
+                    if (currentAudio === audio) {
+                        isSpeaking = false;
+                        isPaused = false;
+                        currentAudio = null;
+                        updatePlayButton(false);
+                        setStatus('Erreur de lecture audio.', true);
+                    }
+                };
+                return audio.play();
+            }
                 if (currentAudio) {
                     currentAudio.pause();
                     currentAudio.currentTime = 0;
@@ -818,12 +878,12 @@
                     doSpeak();
                 }
             }
-
-            async function callGeminiTts(text, geminiKey, voiceName) {
+            async function callGeminiTts(text, geminiKey, voiceName, signal) {
                 const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${encodeURIComponent(geminiKey)}`;
                 const resp = await fetch(endpoint, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
+                    signal,
                     body: JSON.stringify({
                         contents: [{
                             parts: [{
@@ -871,18 +931,41 @@
                     return;
                 }
 
+                // Coupe proprement toute lecture ou requête précédente avant d'en lancer une nouvelle
+                stopSpeech();
+                const myRequestId = speechRequestId;
+
                 // 1) Voix chaleureuse Gemini TTS (prioritaire si activée)
                 const geminiKey = (geminiApiKeyInput.value || '').trim();
                 if (useGeminiTtsCheckbox.checked && geminiKey) {
+                    const voiceName = geminiVoiceSelect.value || 'Aoede';
+                    const cacheKey = `gemini:${currentPageIndex}:${voiceName}`;
+
+                    // Lecture instantanée si cette page est déjà en cache mémoire
+                    if (audioCache.has(cacheKey)) {
+                        setStatus(`Lecture instantanée (${voiceName}).`);
+                        await playAudioBlob(audioCache.get(cacheKey), myRequestId);
+                        return;
+                    }
+
                     try {
-                        const voiceName = geminiVoiceSelect.value || 'Aoede';
+                        isFetchingAudio = true;
+                        activeAbortController = new AbortController();
                         setStatus(`Préparation de la voix Gemini (${voiceName})...`);
                         updatePlayButton(true);
-                        const wavBlob = await callGeminiTts(text, geminiKey, voiceName);
+                        const wavBlob = await callGeminiTts(text, geminiKey, voiceName, activeAbortController.signal);
+                        if (myRequestId !== speechRequestId) return;
+                        isFetchingAudio = false;
+                        activeAbortController = null;
+                        audioCache.set(cacheKey, wavBlob);
                         setStatus(`Lecture avec la voix Gemini (${voiceName}).`);
-                        await playAudioBlob(wavBlob);
+                        await playAudioBlob(wavBlob, myRequestId);
                         return;
                     } catch (err) {
+                        if (err && err.name === 'AbortError') return;
+                        if (myRequestId !== speechRequestId) return;
+                        isFetchingAudio = false;
+                        activeAbortController = null;
                         console.error(err);
                         setStatus(`Voix Gemini indisponible (${err.message}), bascule vers la voix du téléphone.`);
                     }
@@ -891,11 +974,19 @@
                 // 2) OpenAI TTS (si activée)
                 const openaiKey = (openaiApiKeyInput.value || '').trim();
                 if (useOpenaiApiCheckbox.checked && openaiKey) {
+                    const cacheKey = `openai:${currentPageIndex}:nova`;
+                    if (audioCache.has(cacheKey)) {
+                        await playAudioBlob(audioCache.get(cacheKey), myRequestId);
+                        return;
+                    }
                     try {
+                        isFetchingAudio = true;
+                        activeAbortController = new AbortController();
                         setStatus('Génération de la voix OpenAI...');
                         updatePlayButton(true);
                         const resp = await fetch('https://api.openai.com/v1/audio/speech', {
                             method: 'POST',
+                            signal: activeAbortController.signal,
                             headers: {
                                 'Authorization': `Bearer ${openaiKey}`,
                                 'Content-Type': 'application/json'
@@ -909,21 +1000,38 @@
                         });
                         if (!resp.ok) throw new Error(`OpenAI TTS (${resp.status})`);
                         const blob = await resp.blob();
-                        await playAudioBlob(blob);
+                        if (myRequestId !== speechRequestId) return;
+                        isFetchingAudio = false;
+                        activeAbortController = null;
+                        audioCache.set(cacheKey, blob);
+                        await playAudioBlob(blob, myRequestId);
                         return;
                     } catch (err) {
+                        if (err && err.name === 'AbortError') return;
+                        if (myRequestId !== speechRequestId) return;
+                        isFetchingAudio = false;
+                        activeAbortController = null;
                         console.error(err);
                         setStatus(`OpenAI indisponible (${err.message}), bascule vers la voix du téléphone.`);
                     }
                 }
 
                 // 3) Voix native du téléphone (gratuit)
-                speakNativeFrom(0);
+                if (myRequestId === speechRequestId) {
+                    speakNativeFrom(0);
+                }
             }
 
             function togglePlayPause() {
                 if (!getCurrentText()) {
                     setStatus('Aucune page chargée. Touchez % pour choisir des photos.', true);
+                    return;
+                }
+
+                // Si Gemini/OpenAI est en train de préparer l'audio, un appui annule proprement
+                if (isFetchingAudio) {
+                    stopSpeech();
+                    setStatus('Préparation audio annulée.');
                     return;
                 }
 
@@ -1136,6 +1244,7 @@
                 stopSpeech();
                 isAnalyzing = true;
                 pages = [];
+                audioCache.clear();
                 currentPageIndex = 0;
                 updatePageSelectorUI();
                 setLoadingProgress(0, `Page 1/${files.length}`);
@@ -1251,6 +1360,7 @@
             // --- Exemple 3 pages pour tester immédiatement le swipe, la lecture et les sauts +/- 10 s ---
             btnSampleText.addEventListener('click', () => {
                 stopSpeech();
+                audioCache.clear();
                 pages = [
                     "Page 1. Le matin, le soleil se lève doucement sur la mer calme et projette de longs reflets dorés à travers les volets entrouverts. L'air est frais, léger, et l'on entend seulement le chant lointain des mouettes et le clapotis régulier des vagues contre le rivage. Dans la maison encore silencieuse, l'odeur du café chaud commence à se répandre depuis la cuisine. C'est ce moment suspendu de la journée où tout semble simple, paisible et sans hâte, idéal pour écouter le début d'un bon roman tranquillement installé dans son fauteuil préféré.",
                     "Page 2. Au bout du jardin, le vieux sentier de pierre serpente entre les haies de romarin, les figuiers et les murets blanchis par le soleil d'été. Jadis, les habitants du village empruntaient ce chemin chaque matin pour descendre vers le petit port, chargés de paniers en osier remplis de légumes du potager et de fleurs fraîchement coupées. Aujourd'hui encore, lorsqu'on s'y promène en fin d'après-midi, la lumière rasante réchauffe les pierres et le parfum des pins maritimes embaume l'air salin venu de l'océan.",
@@ -1265,6 +1375,7 @@
             // --- Tout effacer ---
             btnClear.addEventListener('click', () => {
                 stopSpeech();
+                audioCache.clear();
                 pages = [];
                 currentPageIndex = 0;
                 updatePageSelectorUI();
