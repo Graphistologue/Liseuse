@@ -341,7 +341,7 @@
                 </div>
 
                 <p class="text-xs text-[#777777] text-center pt-4">
-                    Version v2.2 — détail des erreurs Gemini
+                    Version v2.3 — filtre modèles vision (sans -tts)
                 </p>
             </div>
         </div>
@@ -867,8 +867,8 @@
                     const base64Data = await fileToBase64(file);
                     const mimeType = file.type || 'image/jpeg';
 
-                    // 1) Tentative directe sur les modèles rapides courants
-                    const preferredModels = ['gemini-2.0-flash', 'gemini-1.5-flash'];
+                    // 1) Tentative directe sur les modèles vision rapides courants
+                    const preferredModels = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
                     let lastStatus = 0;
 
                     for (const model of preferredModels) {
@@ -889,16 +889,21 @@
                         }
                     }
 
-                    // 2) Auto-détection : demande à Google la liste exacte des modèles compatibles avec cette clé
+                    // 2) Auto-détection : demande à Google la liste exacte des modèles VISION compatibles
                     const listResp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(geminiKey)}`);
                     if (listResp.ok) {
                         const listData = await listResp.json();
                         const candidates = (listData.models || []).filter(m =>
                             Array.isArray(m.supportedGenerationMethods) &&
                             m.supportedGenerationMethods.includes('generateContent') &&
-                            /gemini/i.test(m.name || '')
+                            /gemini/i.test(m.name || '') &&
+                            !/(tts|audio|embedding|imagen|veo|thinking|robotics|computer-use)/i.test(m.name || '')
                         );
-                        const best = candidates.find(m => /flash/i.test(m.name)) || candidates[0];
+                        const best =
+                            candidates.find(m => /2\.5-flash$/i.test(m.name)) ||
+                            candidates.find(m => /2\.0-flash$/i.test(m.name)) ||
+                            candidates.find(m => /flash(?!-image)/i.test(m.name)) ||
+                            candidates[0];
                         if (best && best.name) {
                             const retryResp = await callGeminiModel(best.name, geminiKey, mimeType, base64Data);
                             if (retryResp.ok) {
