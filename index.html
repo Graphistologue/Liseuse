@@ -334,9 +334,36 @@
                     >
                 </div>
 
-                <div class="flex flex-col gap-1">
+                <!-- Synthèse vocale Gemini (même clé !) -->
+                <div class="flex flex-col gap-2 pt-2 border-t border-[#222222]">
+                    <label class="flex items-center gap-3 py-1 text-base text-[#FFD600] font-bold cursor-pointer">
+                        <input
+                            type="checkbox"
+                            id="useGeminiTts"
+                            class="w-6 h-6 accent-[#FFD600] cursor-pointer"
+                        >
+                        <span>Utiliser la voix chaleureuse Gemini (même clé)</span>
+                    </label>
+                    <div class="flex flex-col gap-1">
+                        <label for="geminiVoiceSelect" class="text-sm text-[#BBBBBB]">
+                            Choisir la voix de conteur / conteuse Gemini :
+                        </label>
+                        <select
+                            id="geminiVoiceSelect"
+                            class="w-full p-3 rounded-xl bg-black text-white border-2 border-[#666666] text-base focus:border-[#FFD600]"
+                        >
+                            <option value="Aoede">Aoede — Douce et chaleureuse (conteuse)</option>
+                            <option value="Kore">Kore — Posée et claire (voix féminine)</option>
+                            <option value="Charon">Charon — Grave et apaisante (conteur)</option>
+                            <option value="Puck">Puck — Expressive et vivante (masculine)</option>
+                            <option value="Fenrir">Fenrir — Chaleureuse et profonde (masculine)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="flex flex-col gap-1 pt-2 border-t border-[#222222]">
                     <label for="openaiApiKey" class="font-bold text-white text-base">
-                        Clé API OpenAI (voix humaine chaleureuse) :
+                        Clé API OpenAI (alternative voix humaine) :
                     </label>
                     <label class="flex items-center gap-3 py-1 text-base text-[#DDDDDD] cursor-pointer">
                         <input
@@ -344,7 +371,7 @@
                             id="useOpenaiApi"
                             class="w-6 h-6 accent-[#FFD600] cursor-pointer"
                         >
-                        <span>Utiliser l'API OpenAI (sinon voix du téléphone)</span>
+                        <span>Utiliser l'API OpenAI (sinon voix Gemini ou téléphone)</span>
                     </label>
                     <input
                         type="password"
@@ -356,7 +383,7 @@
                 </div>
 
                 <p class="text-xs text-[#777777] text-center pt-4">
-                    Version v2.7 — plein écran dynamique (100dvh) + rafale caméra
+                    Version v2.8 — Voix chaleureuse Gemini TTS + plein écran 100dvh
                 </p>
             </div>
         </div>
@@ -422,7 +449,7 @@
 
     <script>
         /**
-         * LISEUSE — Interface ultra-épurée en 4 zones + multi-pages + swipe + -10s/+10s.
+         * LISEUSE — Interface ultra-épurée en 4 zones + multi-pages + swipe + -10s/+10s + Gemini TTS.
          */
         document.addEventListener('DOMContentLoaded', () => {
             // --- Références DOM ---
@@ -461,6 +488,8 @@
             const geminiApiKeyInput = document.getElementById('geminiApiKey');
             const openaiApiKeyInput = document.getElementById('openaiApiKey');
             const useGeminiApiCheckbox = document.getElementById('useGeminiApi');
+            const useGeminiTtsCheckbox = document.getElementById('useGeminiTts');
+            const geminiVoiceSelect = document.getElementById('geminiVoiceSelect');
             const useOpenaiApiCheckbox = document.getElementById('useOpenaiApi');
 
             const cameraModal = document.getElementById('cameraModal');
@@ -479,17 +508,19 @@
             let isSpeaking = false;
             let isPaused = false;
             let isAnalyzing = false;
-            let currentAudio = null;   // Lecteur HTML5 pour OpenAI TTS
+            let currentAudio = null;   // Lecteur HTML5 pour Gemini TTS ou OpenAI TTS
             let currentCharIndex = 0;  // Position approximative pour la synthèse native (-10s/+10s)
             let frenchVoices = [];
             let mediaStream = null;
             let capturedBlobs = [];    // File des photos prises à la suite avec la caméra
             let rateDebounceTimer = null;
 
-            // --- Clés API persistées localement ---
+            // --- Clés API et préférences persistées localement ---
             geminiApiKeyInput.value = localStorage.getItem('liseuse_gemini_key') || '';
             openaiApiKeyInput.value = localStorage.getItem('liseuse_openai_key') || '';
             useGeminiApiCheckbox.checked = localStorage.getItem('liseuse_use_gemini') !== 'false';
+            useGeminiTtsCheckbox.checked = localStorage.getItem('liseuse_use_gemini_tts') === 'true';
+            geminiVoiceSelect.value = localStorage.getItem('liseuse_gemini_voice') || 'Aoede';
             useOpenaiApiCheckbox.checked = localStorage.getItem('liseuse_use_openai') !== 'false';
 
             geminiApiKeyInput.addEventListener('change', () => {
@@ -500,6 +531,12 @@
             });
             useGeminiApiCheckbox.addEventListener('change', () => {
                 localStorage.setItem('liseuse_use_gemini', useGeminiApiCheckbox.checked ? 'true' : 'false');
+            });
+            useGeminiTtsCheckbox.addEventListener('change', () => {
+                localStorage.setItem('liseuse_use_gemini_tts', useGeminiTtsCheckbox.checked ? 'true' : 'false');
+            });
+            geminiVoiceSelect.addEventListener('change', () => {
+                localStorage.setItem('liseuse_gemini_voice', geminiVoiceSelect.value);
             });
             useOpenaiApiCheckbox.addEventListener('change', () => {
                 localStorage.setItem('liseuse_use_openai', useOpenaiApiCheckbox.checked ? 'true' : 'false');
@@ -565,6 +602,40 @@
                 return pages[currentPageIndex] || '';
             }
 
+            // --- Utilitaire : Conversion PCM 16-bit base64 (renvoyé par Gemini TTS) en WAV ---
+            function pcmBase64ToWavBlob(base64Pcm, sampleRate = 24000, numChannels = 1) {
+                const binaryStr = atob(base64Pcm);
+                const pcmLen = binaryStr.length;
+                const wavBuffer = new ArrayBuffer(44 + pcmLen);
+                const view = new DataView(wavBuffer);
+
+                const writeStr = (offset, str) => {
+                    for (let i = 0; i < str.length; i++) {
+                        view.setUint8(offset + i, str.charCodeAt(i));
+                    }
+                };
+
+                writeStr(0, 'RIFF');
+                view.setUint32(4, 36 + pcmLen, true);
+                writeStr(8, 'WAVE');
+                writeStr(12, 'fmt ');
+                view.setUint32(16, 16, true);
+                view.setUint16(20, 1, true); // PCM
+                view.setUint16(22, numChannels, true);
+                view.setUint32(24, sampleRate, true);
+                view.setUint32(28, sampleRate * numChannels * 2, true);
+                view.setUint16(32, numChannels * 2, true);
+                view.setUint16(34, 16, true);
+                writeStr(36, 'data');
+                view.setUint32(40, pcmLen, true);
+
+                for (let i = 0; i < pcmLen; i++) {
+                    view.setUint8(44 + i, binaryStr.charCodeAt(i));
+                }
+
+                return new Blob([wavBuffer], { type: 'audio/wav' });
+            }
+
             // --- Menu Paramètres ---
             btnOpenMenu.addEventListener('click', () => settingsModal.classList.remove('hidden'));
             btnCloseMenu.addEventListener('click', () => settingsModal.classList.add('hidden'));
@@ -624,7 +695,7 @@
                 const newRate = parseFloat(rateSlider.value) || 0.9;
                 rateValue.textContent = newRate.toFixed(2).replace(/\.00$/, '.0') + 'x';
 
-                // Si OpenAI TTS est en cours, ajustement instantané sans coupure
+                // Si Gemini TTS ou OpenAI TTS est en cours, ajustement instantané sans coupure
                 if (currentAudio) {
                     currentAudio.playbackRate = newRate;
                     return;
@@ -653,6 +724,33 @@
                 isPaused = false;
                 currentCharIndex = 0;
                 updatePlayButton(false);
+            }
+
+            function playAudioBlob(blob) {
+                const url = URL.createObjectURL(blob);
+                currentAudio = new Audio(url);
+                currentAudio.playbackRate = parseFloat(rateSlider.value) || 0.9;
+                currentAudio.onplay = () => {
+                    isSpeaking = true;
+                    isPaused = false;
+                    updatePlayButton(true);
+                };
+                currentAudio.onended = () => {
+                    URL.revokeObjectURL(url);
+                    isSpeaking = false;
+                    isPaused = false;
+                    currentAudio = null;
+                    updatePlayButton(false);
+                };
+                currentAudio.onerror = () => {
+                    URL.revokeObjectURL(url);
+                    isSpeaking = false;
+                    isPaused = false;
+                    currentAudio = null;
+                    updatePlayButton(false);
+                    setStatus('Erreur de lecture audio.', true);
+                };
+                return currentAudio.play();
             }
 
             function speakNativeFrom(startIndex = 0) {
@@ -721,6 +819,51 @@
                 }
             }
 
+            async function callGeminiTts(text, geminiKey, voiceName) {
+                const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${encodeURIComponent(geminiKey)}`;
+                const resp = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{
+                            parts: [{
+                                text: `Lis ce texte en français d'une voix chaleureuse, posée et expressive comme un conteur :\n\n${text.slice(0, 4000)}`
+                            }]
+                        }],
+                        generationConfig: {
+                            responseModalities: ['AUDIO'],
+                            speechConfig: {
+                                voiceConfig: {
+                                    prebuiltVoiceConfig: {
+                                        voiceName: voiceName || 'Aoede'
+                                    }
+                                }
+                            }
+                        }
+                    })
+                });
+
+                if (!resp.ok) {
+                    let detail = '';
+                    try {
+                        const errJson = await resp.json();
+                        detail = errJson?.error?.message ? ` : ${errJson.error.message}` : '';
+                    } catch (_) {}
+                    throw new Error(`Gemini TTS (${resp.status})${detail}`);
+                }
+
+                const data = await resp.json();
+                const inline = data?.candidates?.[0]?.content?.parts?.[0]?.inlineData;
+                if (!inline || !inline.data) {
+                    throw new Error('Réponse audio Gemini vide.');
+                }
+
+                const mime = inline.mimeType || '';
+                const rateMatch = mime.match(/rate=(\d+)/i);
+                const sampleRate = rateMatch ? parseInt(rateMatch[1], 10) : 24000;
+                return pcmBase64ToWavBlob(inline.data, sampleRate, 1);
+            }
+
             async function startSpeech() {
                 const text = getCurrentText();
                 if (!text) {
@@ -728,6 +871,24 @@
                     return;
                 }
 
+                // 1) Voix chaleureuse Gemini TTS (prioritaire si activée)
+                const geminiKey = (geminiApiKeyInput.value || '').trim();
+                if (useGeminiTtsCheckbox.checked && geminiKey) {
+                    try {
+                        const voiceName = geminiVoiceSelect.value || 'Aoede';
+                        setStatus(`Préparation de la voix Gemini (${voiceName})...`);
+                        updatePlayButton(true);
+                        const wavBlob = await callGeminiTts(text, geminiKey, voiceName);
+                        setStatus(`Lecture avec la voix Gemini (${voiceName}).`);
+                        await playAudioBlob(wavBlob);
+                        return;
+                    } catch (err) {
+                        console.error(err);
+                        setStatus(`Voix Gemini indisponible (${err.message}), bascule vers la voix du téléphone.`);
+                    }
+                }
+
+                // 2) OpenAI TTS (si activée)
                 const openaiKey = (openaiApiKeyInput.value || '').trim();
                 if (useOpenaiApiCheckbox.checked && openaiKey) {
                     try {
@@ -748,30 +909,7 @@
                         });
                         if (!resp.ok) throw new Error(`OpenAI TTS (${resp.status})`);
                         const blob = await resp.blob();
-                        const url = URL.createObjectURL(blob);
-                        currentAudio = new Audio(url);
-                        currentAudio.playbackRate = parseFloat(rateSlider.value) || 0.9;
-                        currentAudio.onplay = () => {
-                            isSpeaking = true;
-                            isPaused = false;
-                            updatePlayButton(true);
-                        };
-                        currentAudio.onended = () => {
-                            URL.revokeObjectURL(url);
-                            isSpeaking = false;
-                            isPaused = false;
-                            currentAudio = null;
-                            updatePlayButton(false);
-                        };
-                        currentAudio.onerror = () => {
-                            URL.revokeObjectURL(url);
-                            isSpeaking = false;
-                            isPaused = false;
-                            currentAudio = null;
-                            updatePlayButton(false);
-                            setStatus('Erreur de lecture audio OpenAI.', true);
-                        };
-                        await currentAudio.play();
+                        await playAudioBlob(blob);
                         return;
                     } catch (err) {
                         console.error(err);
@@ -779,7 +917,7 @@
                     }
                 }
 
-                // Voix native du téléphone (gratuit)
+                // 3) Voix native du téléphone (gratuit)
                 speakNativeFrom(0);
             }
 
@@ -789,7 +927,7 @@
                     return;
                 }
 
-                // Cas audio OpenAI TTS
+                // Cas audio Gemini TTS ou OpenAI TTS
                 if (currentAudio) {
                     if (isPaused) {
                         currentAudio.play();
@@ -1136,10 +1274,9 @@
         });
     </script>
     <script>
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js');
-  }
-</script>
-
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js').catch(() => {});
+        }
+    </script>
 </body>
 </html>
