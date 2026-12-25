@@ -341,7 +341,7 @@
                 </div>
 
                 <p class="text-xs text-[#777777] text-center pt-4">
-                    Version v2.3 — filtre modèles vision (sans -tts)
+                    Version v2.4 — gemini-3.5-flash-lite
                 </p>
             </div>
         </div>
@@ -842,7 +842,7 @@
                 });
             }
 
-            // --- Extraction du texte (Gemini avec auto-détection du modèle, sinon Tesseract.js) ---
+            // --- Extraction du texte (Gemini 3.5 Flash-Lite + auto-détection, sinon Tesseract.js) ---
             async function callGeminiModel(modelName, geminiKey, mimeType, base64Data) {
                 const cleanName = modelName.replace(/^models\//, '');
                 const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${cleanName}:generateContent?key=${encodeURIComponent(geminiKey)}`;
@@ -867,8 +867,8 @@
                     const base64Data = await fileToBase64(file);
                     const mimeType = file.type || 'image/jpeg';
 
-                    // 1) Tentative directe sur les modèles vision rapides courants
-                    const preferredModels = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+                    // 1) Tentative directe sur gemini-3.5-flash-lite puis les autres modèles vision rapides
+                    const preferredModels = ['gemini-3.5-flash-lite', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
                     let lastStatus = 0;
 
                     for (const model of preferredModels) {
@@ -900,8 +900,8 @@
                             !/(tts|audio|embedding|imagen|veo|thinking|robotics|computer-use)/i.test(m.name || '')
                         );
                         const best =
-                            candidates.find(m => /2\.5-flash$/i.test(m.name)) ||
-                            candidates.find(m => /2\.0-flash$/i.test(m.name)) ||
+                            candidates.find(m => /3\.5-flash-lite/i.test(m.name)) ||
+                            candidates.find(m => /flash-lite/i.test(m.name)) ||
                             candidates.find(m => /flash(?!-image)/i.test(m.name)) ||
                             candidates[0];
                         if (best && best.name) {
