@@ -1,9 +1,21 @@
 {
   "name": "Liseuse Facile",
   "short_name": "Liseuse",
-  "start_url": ".",
+  "start_url": "/",
   "display": "standalone",
   "background_color": "#000000",
   "theme_color": "#000000",
-  "orientation": "portrait"
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect width='192' height='192' rx='32' fill='%23000000'/><rect x='24' y='24' width='144' height='144' rx='20' fill='%23FFD600'/><text x='96' y='125' font-size='96' font-family='sans-serif' font-weight='bold' text-anchor='middle' fill='%23000000'>L</text></svg>",
+      "sizes": "192x192",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect width='512' height='512' rx='80' fill='%23000000'/><rect x='64' y='64' width='384' height='384' rx='48' fill='%23FFD600'/><text x='256' y='340' font-size='260' font-family='sans-serif' font-weight='bold' text-anchor='middle' fill='%23000000'>L</text></svg>",
+      "sizes": "512x512",
+      "type": "image/svg+xml"
+    }
+  ]
 }
