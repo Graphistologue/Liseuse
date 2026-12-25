@@ -341,7 +341,7 @@
                 </div>
 
                 <p class="text-xs text-[#777777] text-center pt-4">
-                    Version v2.1 — auto-détection du modèle Gemini
+                    Version v2.2 — détail des erreurs Gemini
                 </p>
             </div>
         </div>
@@ -880,7 +880,12 @@
                         }
                         lastStatus = resp.status;
                         if (resp.status !== 404) {
-                            throw new Error(`Gemini (${resp.status})`);
+                            let errDetail = '';
+                            try {
+                                const errJson = await resp.json();
+                                errDetail = errJson?.error?.message ? ` : ${errJson.error.message}` : '';
+                            } catch (_) {}
+                            throw new Error(`Gemini (${resp.status})${errDetail}`);
                         }
                     }
 
@@ -902,6 +907,12 @@
                                 return (data?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
                             }
                             lastStatus = retryResp.status;
+                            let errDetail = '';
+                            try {
+                                const errJson = await retryResp.json();
+                                errDetail = errJson?.error?.message ? ` : ${errJson.error.message}` : '';
+                            } catch (_) {}
+                            throw new Error(`Gemini (${lastStatus})${errDetail}`);
                         }
                     }
 
