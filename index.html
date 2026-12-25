@@ -341,7 +341,7 @@
                 </div>
 
                 <p class="text-xs text-[#777777] text-center pt-4">
-                    Version v2.4 — gemini-3.5-flash-lite
+                    Version v2.5 — gemini-3.5-flash-lite + vitesse en temps réel
                 </p>
             </div>
         </div>
@@ -447,6 +447,7 @@
             let currentCharIndex = 0;  // Position approximative pour la synthèse native (-10s/+10s)
             let frenchVoices = [];
             let mediaStream = null;
+            let rateDebounceTimer = null;
 
             // --- Clés API persistées localement ---
             geminiApiKeyInput.value = localStorage.getItem('liseuse_gemini_key') || '';
@@ -581,8 +582,24 @@
                 window.speechSynthesis.onvoiceschanged = loadFrenchVoices;
             }
 
+            // Mise à jour de la vitesse EN TEMPS RÉEL pendant la lecture
             rateSlider.addEventListener('input', () => {
-                rateValue.textContent = parseFloat(rateSlider.value).toFixed(2).replace(/\.00$/, '.0') + 'x';
+                const newRate = parseFloat(rateSlider.value) || 0.9;
+                rateValue.textContent = newRate.toFixed(2).replace(/\.00$/, '.0') + 'x';
+
+                // Si OpenAI TTS est en cours, ajustement instantané sans coupure
+                if (currentAudio) {
+                    currentAudio.playbackRate = newRate;
+                    return;
+                }
+
+                // Si la synthèse native est en cours, relance à la position courante (léger délai anti-saccade)
+                if (isSpeaking && !isPaused) {
+                    clearTimeout(rateDebounceTimer);
+                    rateDebounceTimer = setTimeout(() => {
+                        speakNativeFrom(currentCharIndex);
+                    }, 150);
+                }
             });
 
             // --- Lecture audio & sauts +/- 10 secondes ---
@@ -689,13 +706,14 @@
                                 model: 'tts-1',
                                 voice: 'nova',
                                 input: text.slice(0, 4096),
-                                speed: parseFloat(rateSlider.value) || 0.9
+                                speed: 1.0
                             })
                         });
                         if (!resp.ok) throw new Error(`OpenAI TTS (${resp.status})`);
                         const blob = await resp.blob();
                         const url = URL.createObjectURL(blob);
                         currentAudio = new Audio(url);
+                        currentAudio.playbackRate = parseFloat(rateSlider.value) || 0.9;
                         currentAudio.onplay = () => {
                             isSpeaking = true;
                             isPaused = false;
