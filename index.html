@@ -230,7 +230,7 @@
                     <input type="password" id="openaiApiKey" placeholder="sk-..." autocomplete="off" class="w-full p-3 rounded-xl bg-black text-white border-2 border-[#666666] text-base focus:border-[#FFD600]">
                 </div>
 
-                <p class="text-xs text-[#777777] text-center pt-4">Version v3.0.3-piper — Correctif import ONNX Runtime (esm.sh)</p>
+                <p class="text-xs text-[#777777] text-center pt-4">Version v3.0.4-piper — Correctif wasmPaths interne Piper</p>
             </div>
         </div>
     </div>
@@ -389,13 +389,11 @@
             async function getPiperModule() {
                 if (!piperModulePromise) {
                     piperModulePromise = (async () => {
-                        const ort = await import('https://esm.sh/onnxruntime-web@1.18.0');
-                        if (ort && ort.env && ort.env.wasm) {
-                            ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/';
-                            ort.env.wasm.numThreads = 1;
-                            ort.env.wasm.proxy = false;
+                        const mod = await import('https://esm.sh/@mintplex-labs/piper-tts-web@1.0.4');
+                        if (mod && mod.TtsSession) {
+                            mod.TtsSession.WASM_PATH = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/';
                         }
-                        return import('https://esm.sh/@mintplex-labs/piper-tts-web@1.0.4');
+                        return mod;
                     })();
                 }
                 return piperModulePromise;
@@ -403,16 +401,20 @@
 
             async function callPiperTts(text, speakerId, onProgress) {
                 const tts = await getPiperModule();
-                const wav = await tts.predict({
-                    text: text.slice(0, 4000),
+                const session = new tts.TtsSession({
                     voiceId: PIPER_DEFAULT_VOICE,
-                    speakerId: Number(speakerId) || 0
-                }, (progress) => {
-                    if (onProgress && progress && typeof progress.loaded === 'number' && progress.total) {
-                        onProgress(Math.round((progress.loaded / progress.total) * 100));
+                    progress: (progress) => {
+                        if (onProgress && progress && typeof progress.loaded === 'number' && progress.total) {
+                            onProgress(Math.round((progress.loaded / progress.total) * 100));
+                        }
+                    },
+                    wasmPaths: {
+                        onnxWasm: 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/',
+                        piperData: 'https://cdn.jsdelivr.net/npm/@diffusionstudio/piper-wasm@1.0.0/build/piper_phonemize.data',
+                        piperWasm: 'https://cdn.jsdelivr.net/npm/@diffusionstudio/piper-wasm@1.0.0/build/piper_phonemize.wasm'
                     }
                 });
-                return wav;
+                return session.predict(text.slice(0, 4000), Number(speakerId) || 0);
             }
 
             btnOpenMenu.addEventListener('click', () => settingsModal.classList.remove('hidden'));
