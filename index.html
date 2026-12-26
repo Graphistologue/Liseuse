@@ -65,6 +65,15 @@
         .flash-active {
             animation: cameraFlash 220ms ease-out forwards;
         }
+
+        /* Animation douce limitée uniquement à la zone déjà remplie */
+        @keyframes audioBarPulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.65; }
+        }
+        .audio-bar-working {
+            animation: audioBarPulse 1.2s ease-in-out infinite;
+        }
     </style>
 </head>
 <body class="h-[100dvh] w-screen flex flex-col bg-black text-white overflow-hidden">
@@ -101,9 +110,13 @@
                 <span id="loadingLabel" class="text-lg sm:text-xl font-bold text-white uppercase tracking-wide">Analyse...</span>
             </div>
 
-            <div id="selectorPages" class="hidden flex-col items-center justify-center gap-1">
+            <div id="selectorPages" class="hidden flex-col items-center justify-center gap-2 w-full max-w-xs">
                 <span id="pageCounter" class="text-7xl sm:text-8xl font-black tracking-tight text-white">1/1</span>
                 <span id="swipeHint" class="hidden text-base sm:text-lg font-bold text-[#FFD600] uppercase tracking-wider">◀ Glisser ▶</span>
+                <!-- Barre horizontale de progression proportionnelle (0% -> 100%) -->
+                <div id="audioPrepBarWrap" class="w-4/5 h-3.5 mt-1 rounded-full bg-[#2A2A2A] border border-white/40 overflow-hidden" aria-hidden="true">
+                    <div id="audioPrepBarFill" class="h-full bg-[#FFD600] transition-all duration-300 ease-out" style="width: 0%;"></div>
+                </div>
             </div>
         </button>
 
@@ -232,7 +245,7 @@
                     <input type="password" id="openaiApiKey" placeholder="sk-..." autocomplete="off" class="w-full p-3 rounded-xl bg-black text-white border-2 border-[#666666] text-base focus:border-[#FFD600]">
                 </div>
 
-                <p class="text-xs text-[#777777] text-center pt-4">Version v3.0.9-piper — Correction pause & anti-superposition</p>
+                <p class="text-xs text-[#777777] text-center pt-4">Version v3.1.2-piper — Progression proportionnelle gauche → droite</p>
             </div>
         </div>
     </div>
@@ -274,6 +287,8 @@
             const selectorPages = document.getElementById('selectorPages');
             const pageCounter = document.getElementById('pageCounter');
             const swipeHint = document.getElementById('swipeHint');
+            const audioPrepBarWrap = document.getElementById('audioPrepBarWrap');
+            const audioPrepBarFill = document.getElementById('audioPrepBarFill');
             const btnRewind10 = document.getElementById('btnRewind10');
             const btnForward10 = document.getElementById('btnForward10');
             const btnPlayPause = document.getElementById('btnPlayPause');
@@ -311,7 +326,14 @@
             let isSpeaking = false, isPaused = false, isAnalyzing = false;
             let currentAudio = null, currentCharIndex = 0;
             let isFetchingAudio = false, speechRequestId = 0, activeAbortController = null;
-            let audioCache = new Map(), frenchVoices = [], mediaStream = null, capturedBlobs = [], rateDebounceTimer = null;
+            let audioCache = new Map();
+            let preloadPromises = new Map();
+            let preloadProgressMap = new Map(); // clé -> pourcentage (0 à 100)
+            let preloadTimers = new Map();      // clé -> setInterval
+            let preloadQueue = [];
+            let isQueueRunning = false;
+            let currentPreloadingIndex = -1;
+            let frenchVoices = [], mediaStream = null, capturedBlobs = [], rateDebounceTimer = null;
             let piperModule = null;
 
             const PIPER_VOICE_ID = 'fr_FR-upmc-medium';
@@ -327,10 +349,17 @@
             geminiVoiceSelect.value = localStorage.getItem('liseuse_gemini_voice') || 'Aoede';
             useOpenaiApiCheckbox.checked = localStorage.getItem('liseuse_use_openai') === 'true';
 
-            usePiperTtsCheckbox.addEventListener('change', () => localStorage.setItem('liseuse_use_piper', usePiperTtsCheckbox.checked ? 'true' : 'false'));
+            usePiperTtsCheckbox.addEventListener('change', () => {
+                localStorage.setItem('liseuse_use_piper', usePiperTtsCheckbox.checked ? 'true' : 'false');
+                if (usePiperTtsCheckbox.checked && pages.length > 0) scheduleAllPagesPreload(currentPageIndex);
+                updateAudioPrepBarUI();
+            });
             piperSpeakerSelect.addEventListener('change', () => {
                 localStorage.setItem('liseuse_piper_speaker', piperSpeakerSelect.value);
                 stopSpeech();
+                preloadQueue = [];
+                if (usePiperTtsCheckbox.checked && pages.length > 0) scheduleAllPagesPreload(currentPageIndex);
+                updateAudioPrepBarUI();
             });
             geminiApiKeyInput.addEventListener('change', () => localStorage.setItem('liseuse_gemini_key', geminiApiKeyInput.value.trim()));
             openaiApiKeyInput.addEventListener('change', () => localStorage.setItem('liseuse_openai_key', openaiApiKeyInput.value.trim()));
@@ -347,6 +376,39 @@
                 iconPlay.classList.toggle('hidden', playing);
                 iconPause.classList.toggle('hidden', !playing);
             }
+
+            // Met à jour la barre horizontale jaune proportionnelle (de gauche à droite)
+            function updateAudioPrepBarUI() {
+                if (!usePiperTtsCheckbox.checked || pages.length === 0) {
+                    audioPrepBarWrap.classList.add('hidden');
+                    return;
+                }
+                audioPrepBarWrap.classList.remove('hidden');
+                const speakerId = piperSpeakerSelect.value || '0';
+                const cacheKey = `piper:${currentPageIndex}:${PIPER_VOICE_ID}:${speakerId}`;
+
+                if (audioCache.has(cacheKey)) {
+                    // Page entièrement prête : barre jaune pleine à 100%, fixe
+                    audioPrepBarFill.classList.remove('audio-bar-working');
+                    audioPrepBarFill.style.width = '100%';
+                } else if (currentPreloadingIndex === currentPageIndex || preloadPromises.has(cacheKey)) {
+                    // En cours de préparation : s'allonge de gauche à droite, animation limitée à la zone remplie
+                    const pct = preloadProgressMap.get(cacheKey) || 10;
+                    audioPrepBarFill.classList.add('audio-bar-working');
+                    audioPrepBarFill.style.width = `${Math.min(95, Math.max(8, pct))}%`;
+                } else {
+                    // En attente dans la file : barre vide
+                    audioPrepBarFill.classList.remove('audio-bar-working');
+                    audioPrepBarFill.style.width = '0%';
+                }
+            }
+
+            function clearAllPreloadTimers() {
+                for (const timer of preloadTimers.values()) clearInterval(timer);
+                preloadTimers.clear();
+                preloadProgressMap.clear();
+            }
+
             function updatePageSelectorUI() {
                 if (isAnalyzing) {
                     selectorEmpty.classList.add('hidden');
@@ -370,6 +432,7 @@
                 pageCounter.textContent = `${currentPageIndex + 1}/${pages.length}`;
                 swipeHint.classList.toggle('hidden', pages.length <= 1);
                 extractedTextEl.textContent = pages[currentPageIndex] || '';
+                updateAudioPrepBarUI();
             }
             function setLoadingProgress(percent, label = 'Analyse...') {
                 loadingPercent.textContent = `${Math.min(100, Math.max(0, Math.round(percent)))}%`;
@@ -473,6 +536,94 @@
                 return wavBlob;
             }
 
+            function getOrStartPiperGeneration(pageIndex, text, speakerId) {
+                const cacheKey = `piper:${pageIndex}:${PIPER_VOICE_ID}:${speakerId}`;
+                if (audioCache.has(cacheKey)) return Promise.resolve(audioCache.get(cacheKey));
+                if (preloadPromises.has(cacheKey)) return preloadPromises.get(cacheKey);
+
+                // Progression fluide gauche -> droite estimée pendant la génération
+                preloadProgressMap.set(cacheKey, 10);
+                const timer = setInterval(() => {
+                    const current = preloadProgressMap.get(cacheKey) || 10;
+                    const step = current < 50 ? 6 : current < 80 ? 3 : 1;
+                    preloadProgressMap.set(cacheKey, Math.min(92, current + step));
+                    if (currentPageIndex === pageIndex) updateAudioPrepBarUI();
+                }, 250);
+                preloadTimers.set(cacheKey, timer);
+
+                const p = callPiperTts(text)
+                    .then((wavBlob) => {
+                        clearInterval(timer);
+                        preloadTimers.delete(cacheKey);
+                        preloadProgressMap.set(cacheKey, 100);
+                        audioCache.set(cacheKey, wavBlob);
+                        preloadPromises.delete(cacheKey);
+                        updateAudioPrepBarUI();
+                        return wavBlob;
+                    })
+                    .catch((err) => {
+                        clearInterval(timer);
+                        preloadTimers.delete(cacheKey);
+                        preloadProgressMap.delete(cacheKey);
+                        preloadPromises.delete(cacheKey);
+                        updateAudioPrepBarUI();
+                        throw err;
+                    });
+
+                preloadPromises.set(cacheKey, p);
+                updateAudioPrepBarUI();
+                return p;
+            }
+
+            // File d'attente intelligente : prépare la page affichée en priorité puis les suivantes
+            function scheduleAllPagesPreload(priorityIndex = 0) {
+                if (!usePiperTtsCheckbox.checked || pages.length === 0) return;
+                const speakerId = piperSpeakerSelect.value || '0';
+                const order = [];
+                for (let offset = 0; offset < pages.length; offset++) {
+                    const idx = (priorityIndex + offset) % pages.length;
+                    const cacheKey = `piper:${idx}:${PIPER_VOICE_ID}:${speakerId}`;
+                    if (!audioCache.has(cacheKey)) order.push(idx);
+                }
+                preloadQueue = order;
+                processPreloadQueue();
+            }
+
+            function prioritizePageInQueue(pageIndex) {
+                if (!usePiperTtsCheckbox.checked || pages.length === 0) return;
+                const speakerId = piperSpeakerSelect.value || '0';
+                const cacheKey = `piper:${pageIndex}:${PIPER_VOICE_ID}:${speakerId}`;
+                if (audioCache.has(cacheKey)) { updateAudioPrepBarUI(); return; }
+                preloadQueue = preloadQueue.filter(i => i !== pageIndex);
+                preloadQueue.unshift(pageIndex);
+                processPreloadQueue();
+            }
+
+            async function processPreloadQueue() {
+                if (isQueueRunning || !usePiperTtsCheckbox.checked) return;
+                isQueueRunning = true;
+                while (preloadQueue.length > 0 && usePiperTtsCheckbox.checked) {
+                    const idx = preloadQueue.shift();
+                    const text = pages[idx];
+                    if (!text) continue;
+                    const speakerId = piperSpeakerSelect.value || '0';
+                    const cacheKey = `piper:${idx}:${PIPER_VOICE_ID}:${speakerId}`;
+                    if (audioCache.has(cacheKey)) continue;
+
+                    currentPreloadingIndex = idx;
+                    updateAudioPrepBarUI();
+                    try {
+                        await getOrStartPiperGeneration(idx, text, speakerId);
+                    } catch (_) {
+                        // Échec silencieux en arrière-plan
+                    }
+                    currentPreloadingIndex = -1;
+                    updateAudioPrepBarUI();
+                }
+                isQueueRunning = false;
+                updateAudioPrepBarUI();
+            }
+
             async function callGeminiTts(text, geminiKey, voiceName, signal) {
                 const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${encodeURIComponent(geminiKey)}`;
                 const resp = await fetch(endpoint, {
@@ -511,12 +662,14 @@
                     }
                     try {
                         isFetchingAudio = true;
-                        setStatus(`Préparation de la voix Piper (${speakerLabel})...`);
+                        prioritizePageInQueue(currentPageIndex);
+                        setStatus(preloadPromises.has(cacheKey)
+                            ? `Finalisation de l'audio Piper (${speakerLabel})...`
+                            : `Préparation de la voix Piper (${speakerLabel})...`);
                         updatePlayButton(true);
-                        const wavBlob = await callPiperTts(text);
+                        const wavBlob = await getOrStartPiperGeneration(currentPageIndex, text, speakerId);
                         if (myRequestId !== speechRequestId) return;
                         isFetchingAudio = false;
-                        audioCache.set(cacheKey, wavBlob);
                         setStatus(`Lecture avec la voix Piper (${speakerLabel}).`);
                         await playAudioBlob(wavBlob, myRequestId);
                         return;
@@ -608,7 +761,9 @@
                 if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) {
                     swipeTriggered = true; stopSpeech();
                     currentPageIndex = dx < 0 ? (currentPageIndex + 1) % pages.length : (currentPageIndex - 1 + pages.length) % pages.length;
-                    updatePageSelectorUI(); setStatus(`Page ${currentPageIndex + 1} sur ${pages.length} affichée.`);
+                    updatePageSelectorUI();
+                    setStatus(`Page ${currentPageIndex + 1} sur ${pages.length} affichée.`);
+                    prioritizePageInQueue(currentPageIndex);
                 }
             }, { passive: true });
             pageSelector.addEventListener('click', () => { if (swipeTriggered) { swipeTriggered = false; return; } if (!isAnalyzing) galleryInput.click(); });
@@ -649,16 +804,21 @@
             async function handleMultipleFiles(fileList) {
                 const files = Array.from(fileList || []);
                 if (files.length === 0) return;
-                stopSpeech(); isAnalyzing = true; pages = []; audioCache.clear(); currentPageIndex = 0;
+                stopSpeech(); clearAllPreloadTimers(); isAnalyzing = true; pages = []; audioCache.clear(); preloadPromises.clear(); preloadQueue = []; currentPreloadingIndex = -1; currentPageIndex = 0;
                 updatePageSelectorUI(); setLoadingProgress(0, `Page 1/${files.length}`);
                 try {
                     for (let i = 0; i < files.length; i++) {
                         const text = await extractTextFromFile(files[i], (p) => setLoadingProgress(((i + p) / files.length) * 100, `Page ${i + 1}/${files.length}`));
                         pages.push(text || 'Aucun texte détecté sur cette page.');
                     }
-                    setStatus(`${pages.length} page(s) prête(s). Touchez Lecture.`);
+                    setStatus(`${pages.length} page(s) prête(s).`);
                 } catch (err) { setStatus(`Erreur d'analyse : ${err.message || 'Erreur inconnue'}`, true); }
-                finally { isAnalyzing = false; updatePageSelectorUI(); galleryInput.value = ''; }
+                finally {
+                    isAnalyzing = false;
+                    updatePageSelectorUI();
+                    galleryInput.value = '';
+                    if (pages.length > 0) scheduleAllPagesPreload(0);
+                }
             }
             galleryInput.addEventListener('change', (e) => handleMultipleFiles(e.target.files));
 
@@ -686,16 +846,20 @@
             btnFinishCamera.addEventListener('click', () => { const list = capturedBlobs.slice(); capturedBlobs = []; updateCameraShotUI(); stopCameraStream(); if (list.length > 0) handleMultipleFiles(list); });
 
             btnSampleText.addEventListener('click', () => {
-                stopSpeech(); audioCache.clear();
+                stopSpeech(); clearAllPreloadTimers(); audioCache.clear(); preloadPromises.clear(); preloadQueue = []; currentPreloadingIndex = -1;
                 pages = [
                     "Page 1. Le matin, le soleil se lève doucement sur la mer calme et projette de longs reflets dorés à travers les volets entrouverts. L'air est frais, léger, et l'on entend seulement le chant lointain des mouettes et le clapotis régulier des vagues contre le rivage.",
                     "Page 2. Au bout du jardin, le vieux sentier de pierre serpente entre les haies de romarin, les figuiers et les murets blanchis par le soleil d'été.",
                     "Page 3. Vers le soir, les lumières du village s'allument une à une le long du quai, se reflétant dans l'eau sombre comme autant de petites étoiles tremblantes."
                 ];
-                currentPageIndex = 0; updatePageSelectorUI(); setStatus('3 pages d\'exemple chargées.'); settingsModal.classList.add('hidden');
+                currentPageIndex = 0;
+                updatePageSelectorUI();
+                setStatus('3 pages d\'exemple chargées.');
+                settingsModal.classList.add('hidden');
+                scheduleAllPagesPreload(0);
             });
 
-            btnClear.addEventListener('click', () => { stopSpeech(); audioCache.clear(); pages = []; currentPageIndex = 0; updatePageSelectorUI(); setStatus('Prêt. Touchez la zone % pour sélectionner des pages.'); settingsModal.classList.add('hidden'); });
+            btnClear.addEventListener('click', () => { stopSpeech(); clearAllPreloadTimers(); audioCache.clear(); preloadPromises.clear(); preloadQueue = []; currentPreloadingIndex = -1; pages = []; currentPageIndex = 0; updatePageSelectorUI(); setStatus('Prêt. Touchez la zone % pour sélectionner des pages.'); settingsModal.classList.add('hidden'); });
         });
     </script>
     <script>
