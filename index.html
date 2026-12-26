@@ -246,7 +246,7 @@
                     <input type="password" id="openaiApiKey" placeholder="sk-..." autocomplete="off" class="w-full p-3 rounded-xl bg-black text-white border-2 border-[#666666] text-base focus:border-[#FFD600]">
                 </div>
 
-                <p class="text-xs text-[#777777] text-center pt-4">Version v3.1.3-piper — Compatibilité prévisualisation corrigée</p>
+                <p class="text-xs text-[#777777] text-center pt-4">Version v3.1.4-piper — Exemples longs (+10s / -10s) & correctif JS</p>
             </div>
         </div>
     </div>
@@ -348,6 +348,15 @@
                 try { localStorage.setItem(key, val); } catch (_) {}
             }
 
+            function setStatus(message, isError = false) {
+                statusMessage.textContent = message;
+                statusMessage.style.color = isError ? '#FF6B6B' : '#FFD600';
+            }
+            function updatePlayButton(playing) {
+                iconPlay.classList.toggle('hidden', playing);
+                iconPause.classList.toggle('hidden', !playing);
+            }
+
             // Chargement des préférences : Piper précoché par défaut, autres API décochées par défaut
             geminiApiKeyInput.value = safeGetStorage('liseuse_gemini_key') || '';
             openaiApiKeyInput.value = safeGetStorage('liseuse_openai_key') || '';
@@ -376,7 +385,6 @@
             useGeminiTtsCheckbox.addEventListener('change', () => safeSetStorage('liseuse_use_gemini_tts', useGeminiTtsCheckbox.checked ? 'true' : 'false'));
             geminiVoiceSelect.addEventListener('change', () => safeSetStorage('liseuse_gemini_voice', geminiVoiceSelect.value));
             useOpenaiApiCheckbox.addEventListener('change', () => safeSetStorage('liseuse_use_openai', useOpenaiApiCheckbox.checked ? 'true' : 'false'));
-            }
 
             // Met à jour la barre horizontale jaune proportionnelle (de gauche à droite)
             function updateAudioPrepBarUI() {
@@ -849,9 +857,9 @@
             btnSampleText.addEventListener('click', () => {
                 stopSpeech(); clearAllPreloadTimers(); audioCache.clear(); preloadPromises.clear(); preloadQueue = []; currentPreloadingIndex = -1;
                 pages = [
-                    "Page 1. Le matin, le soleil se lève doucement sur la mer calme et projette de longs reflets dorés à travers les volets entrouverts. L'air est frais, léger, et l'on entend seulement le chant lointain des mouettes et le clapotis régulier des vagues contre le rivage.",
-                    "Page 2. Au bout du jardin, le vieux sentier de pierre serpente entre les haies de romarin, les figuiers et les murets blanchis par le soleil d'été.",
-                    "Page 3. Vers le soir, les lumières du village s'allument une à une le long du quai, se reflétant dans l'eau sombre comme autant de petites étoiles tremblantes."
+                    "Page 1. Le matin, le soleil se lève doucement sur la mer calme et projette de longs reflets dorés à travers les volets entrouverts. L'air est frais, léger, et l'on entend seulement le chant lointain des mouettes et le clapotis régulier des vagues contre le rivage. Sur le port, les premiers pêcheurs préparent leurs filets dans un silence complice, tandis que l'odeur du café chaud s'échappe déjà d'une petite fenêtre ouverte sur la rue pavée. Chaque détail de ce réveil paisible invite à prendre son temps, à écouter les bruits familiers du quartier et à savourer le calme avant que le village ne s'anime pleinement sous la lumière claire du matin.",
+                    "Page 2. Au bout du jardin, le vieux sentier de pierre serpente entre les haies de romarin, les figuiers et les murets blanchis par le soleil d'été. À mesure que l'on avance, le chemin s'élève légèrement au-dessus des toits de tuiles rouges et offre une vue dégagée sur toute la côte. Les cigales rythment la promenade de leur chant régulier, et l'ombre des pins maritimes procure une fraîcheur bienvenue. Sur un petit banc de bois usé par les années, on peut s'arrêter quelques instants pour observer les voiliers blancs glisser lentement à l'horizon, comme suspendus entre le bleu du ciel et celui de l'océan.",
+                    "Page 3. Vers le soir, les lumières du village s'allument une à une le long du quai, se reflétant dans l'eau sombre comme autant de petites étoiles tremblantes. Les conversations s'apaisent aux terrasses, les volets se referment doucement et la brise marine apporte avec elle un parfum salé et rassurant. C'est le moment privilégié où l'on aime retrouver le confort d'un fauteuil, ouvrir un bon livre ou écouter une histoire lue d'une voix posée et chaleureuse. La nuit s'installe avec lenteur, enveloppant les maisons silencieuses d'une tranquillité profonde qui annonce déjà le retour d'une nouvelle journée."
                 ];
                 currentPageIndex = 0;
                 updatePageSelectorUI();
