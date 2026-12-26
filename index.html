@@ -217,7 +217,7 @@
 
             <!-- Message d'état / retour -->
             <div class="rounded-2xl bg-[#111111] border-2 border-[#444444] p-4">
-                <p id="statusMessage" class="text-lg font-bold text-[#FFD600]">
+                <p id="statusMessage" class="text-lg font-bold text-[#FFD600] break-words">
                     Prêt. Touchez la zone % pour sélectionner des pages.
                 </p>
             </div>
@@ -342,7 +342,7 @@
                             id="useGeminiTts"
                             class="w-6 h-6 accent-[#FFD600] cursor-pointer"
                         >
-                        <span>Utiliser la voix chaleureuse Gemini (même clé)</span>
+                        <span>Utiliser la voix chaleureuse Gemini (même clé, 10 pages/jour gratuit)</span>
                     </label>
                     <div class="flex flex-col gap-1">
                         <label for="geminiVoiceSelect" class="text-sm text-[#BBBBBB]">
@@ -383,7 +383,7 @@
                 </div>
 
                 <p class="text-xs text-[#777777] text-center pt-4">
-                    Version v2.9 — Cache audio + anti-superposition Gemini TTS
+                    Version v2.9.1 — Cache audio + anti-superposition corrigés
                 </p>
             </div>
         </div>
@@ -513,7 +513,7 @@
             let isFetchingAudio = false; // Vrai pendant que Gemini/OpenAI prépare l'audio
             let speechRequestId = 0;   // Compteur anti-superposition (invalide les anciennes requêtes)
             let activeAbortController = null; // Permet d'annuler proprement une requête en cours
-            let audioCache = new Map(); // Cache mémoire : "pageIndex:voiceName" -> Blob WAV/MP3
+            let audioCache = new Map(); // Cache mémoire : "provider:pageIndex:voiceName" -> Blob WAV/MP3
             let frenchVoices = [];
             let mediaStream = null;
             let capturedBlobs = [];    // File des photos prises à la suite avec la caméra
@@ -775,43 +775,6 @@
                 };
                 return audio.play();
             }
-                if (currentAudio) {
-                    currentAudio.pause();
-                    currentAudio.currentTime = 0;
-                    currentAudio = null;
-                }
-                isSpeaking = false;
-                isPaused = false;
-                currentCharIndex = 0;
-                updatePlayButton(false);
-            }
-
-            function playAudioBlob(blob) {
-                const url = URL.createObjectURL(blob);
-                currentAudio = new Audio(url);
-                currentAudio.playbackRate = parseFloat(rateSlider.value) || 0.9;
-                currentAudio.onplay = () => {
-                    isSpeaking = true;
-                    isPaused = false;
-                    updatePlayButton(true);
-                };
-                currentAudio.onended = () => {
-                    URL.revokeObjectURL(url);
-                    isSpeaking = false;
-                    isPaused = false;
-                    currentAudio = null;
-                    updatePlayButton(false);
-                };
-                currentAudio.onerror = () => {
-                    URL.revokeObjectURL(url);
-                    isSpeaking = false;
-                    isPaused = false;
-                    currentAudio = null;
-                    updatePlayButton(false);
-                    setStatus('Erreur de lecture audio.', true);
-                };
-                return currentAudio.play();
-            }
 
             function speakNativeFrom(startIndex = 0) {
                 const text = getCurrentText();
@@ -878,6 +841,7 @@
                     doSpeak();
                 }
             }
+
             async function callGeminiTts(text, geminiKey, voiceName, signal) {
                 const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${encodeURIComponent(geminiKey)}`;
                 const resp = await fetch(endpoint, {
@@ -904,6 +868,9 @@
                 });
 
                 if (!resp.ok) {
+                    if (resp.status === 429) {
+                        throw new Error('Quota quotidien gratuit atteint (10 lectures/jour). Réessayez demain.');
+                    }
                     let detail = '';
                     try {
                         const errJson = await resp.json();
@@ -967,7 +934,7 @@
                         isFetchingAudio = false;
                         activeAbortController = null;
                         console.error(err);
-                        setStatus(`Voix Gemini indisponible (${err.message}), bascule vers la voix du téléphone.`);
+                        setStatus(`Voix Gemini indisponible : ${err.message} Bascule vers la voix du téléphone.`);
                     }
                 }
 
