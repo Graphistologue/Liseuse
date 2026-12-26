@@ -171,6 +171,13 @@
                         <input type="checkbox" id="usePiperTts" class="w-6 h-6 accent-[#FFD600] cursor-pointer" checked>
                         <span>Voix locale Piper UPMC (100 % gratuit, illimité, hors-ligne)</span>
                     </label>
+                    <div class="flex flex-col gap-1 pl-9">
+                        <label for="piperSpeakerSelect" class="text-sm text-[#DDDDDD]">Voix Piper UPMC :</label>
+                        <select id="piperSpeakerSelect" class="w-full p-2.5 rounded-xl bg-black text-white border-2 border-[#666666] text-base focus:border-[#FFD600]">
+                            <option value="0">Jessica — Voix féminine</option>
+                            <option value="1">Pierre — Voix masculine</option>
+                        </select>
+                    </div>
                 </div>
 
                 <div class="flex flex-col gap-2">
@@ -225,7 +232,7 @@
                     <input type="password" id="openaiApiKey" placeholder="sk-..." autocomplete="off" class="w-full p-3 rounded-xl bg-black text-white border-2 border-[#666666] text-base focus:border-[#FFD600]">
                 </div>
 
-                <p class="text-xs text-[#777777] text-center pt-4">Version v3.0.7-piper — Alignement onnxruntime-web@1.19.2</p>
+                <p class="text-xs text-[#777777] text-center pt-4">Version v3.0.8-piper — Choix Jessica / Pierre (Piper UPMC)</p>
             </div>
         </div>
     </div>
@@ -281,6 +288,7 @@
             const extractedTextEl = document.getElementById('extractedText');
             const statusMessage = document.getElementById('statusMessage');
             const usePiperTtsCheckbox = document.getElementById('usePiperTts');
+            const piperSpeakerSelect = document.getElementById('piperSpeakerSelect');
             const voiceSelect = document.getElementById('voiceSelect');
             const rateSlider = document.getElementById('rateSlider');
             const rateValue = document.getElementById('rateValue');
@@ -311,12 +319,14 @@
             geminiApiKeyInput.value = localStorage.getItem('liseuse_gemini_key') || '';
             openaiApiKeyInput.value = localStorage.getItem('liseuse_openai_key') || '';
             usePiperTtsCheckbox.checked = localStorage.getItem('liseuse_use_piper') !== 'false';
+            piperSpeakerSelect.value = localStorage.getItem('liseuse_piper_speaker') || '0';
             useGeminiApiCheckbox.checked = localStorage.getItem('liseuse_use_gemini') === 'true';
             useGeminiTtsCheckbox.checked = localStorage.getItem('liseuse_use_gemini_tts') === 'true';
             geminiVoiceSelect.value = localStorage.getItem('liseuse_gemini_voice') || 'Aoede';
             useOpenaiApiCheckbox.checked = localStorage.getItem('liseuse_use_openai') === 'true';
 
             usePiperTtsCheckbox.addEventListener('change', () => localStorage.setItem('liseuse_use_piper', usePiperTtsCheckbox.checked ? 'true' : 'false'));
+            piperSpeakerSelect.addEventListener('change', () => localStorage.setItem('liseuse_piper_speaker', piperSpeakerSelect.value));
             geminiApiKeyInput.addEventListener('change', () => localStorage.setItem('liseuse_gemini_key', geminiApiKeyInput.value.trim()));
             openaiApiKeyInput.addEventListener('change', () => localStorage.setItem('liseuse_openai_key', openaiApiKeyInput.value.trim()));
             useGeminiApiCheckbox.addEventListener('change', () => localStorage.setItem('liseuse_use_gemini', useGeminiApiCheckbox.checked ? 'true' : 'false'));
@@ -440,8 +450,7 @@
                 };
                 if (window.speechSynthesis.speaking || window.speechSynthesis.pending) { window.speechSynthesis.cancel(); setTimeout(doSpeak, 60); } else doSpeak();
             }
-
-            async function callPiperTts(text) {
+            async function callPiperTts(text, speakerId = 0) {
                 if (!piperModulePromise) {
                     piperModulePromise = (async () => {
                         const mod = await import('https://esm.sh/@mintplex-labs/piper-tts-web@1.0.4?deps=onnxruntime-web@1.19.2');
@@ -454,6 +463,7 @@
                 const tts = await piperModulePromise;
                 const session = new tts.TtsSession({
                     voiceId: PIPER_VOICE_ID,
+                    speakerId: Number(speakerId) || 0,
                     progress: (p) => {
                         if (p && p.total) {
                             const pct = Math.round((p.loaded / p.total) * 100);
@@ -500,21 +510,23 @@
 
                 // 1. PIPER TTS LOCAL (PAR DÉFAUT)
                 if (usePiperTtsCheckbox.checked) {
-                    const cacheKey = `piper:${currentPageIndex}:${PIPER_VOICE_ID}`;
+                    const speakerId = Number(piperSpeakerSelect.value) || 0;
+                    const speakerLabel = speakerId === 1 ? 'Pierre' : 'Jessica';
+                    const cacheKey = `piper:${currentPageIndex}:${PIPER_VOICE_ID}:${speakerId}`;
                     if (audioCache.has(cacheKey)) {
-                        setStatus('Lecture instantanée (Piper UPMC).');
+                        setStatus(`Lecture instantanée (Piper UPMC — ${speakerLabel}).`);
                         await playAudioBlob(audioCache.get(cacheKey), myRequestId);
                         return;
                     }
                     try {
                         isFetchingAudio = true;
-                        setStatus('Préparation de la voix Piper UPMC...');
+                        setStatus(`Préparation de la voix Piper UPMC (${speakerLabel})...`);
                         updatePlayButton(true);
-                        const wavBlob = await callPiperTts(text);
+                        const wavBlob = await callPiperTts(text, speakerId);
                         if (myRequestId !== speechRequestId) return;
                         isFetchingAudio = false;
                         audioCache.set(cacheKey, wavBlob);
-                        setStatus('Lecture locale Piper UPMC.');
+                        setStatus(`Lecture locale Piper UPMC (${speakerLabel}).`);
                         await playAudioBlob(wavBlob, myRequestId);
                         return;
                     } catch (err) {
