@@ -177,7 +177,7 @@
             <div class="pt-4 border-t border-[#333333] flex flex-col gap-4">
                 <h3 class="font-bold text-white text-xl">Voix de lecture</h3>
 
-                <div class="rounded-2xl bg-[#111111] border-2 border-[#FFD600] p-4 flex flex-col gap-3">
+                <div id="piperCard" class="rounded-2xl bg-[#111111] border-2 border-[#FFD600] p-4 flex flex-col gap-3">
                     <label class="flex items-center gap-3 text-base text-[#FFD600] font-bold cursor-pointer">
                         <input type="checkbox" id="usePiperTts" class="w-6 h-6 accent-[#FFD600] cursor-pointer" checked>
                         <span>Voix Piper UPMC (gratuite, locale, illimitée)</span>
@@ -191,11 +191,17 @@
                     </div>
                 </div>
 
-                <div class="flex flex-col gap-2">
-                    <label for="voiceSelect" class="font-semibold text-[#DDDDDD]">Voix du téléphone (repli automatique) :</label>
-                    <select id="voiceSelect" class="w-full p-3 rounded-xl bg-black text-white border-2 border-[#666666] text-lg focus:border-[#FFD600]">
-                        <option value="">Chargement des voix françaises...</option>
-                    </select>
+                <div id="localVoiceCard" class="rounded-2xl bg-[#111111] border-2 border-[#444444] p-4 flex flex-col gap-3">
+                    <label class="flex items-center gap-3 text-base text-[#DDDDDD] font-bold cursor-pointer">
+                        <input type="checkbox" id="useLocalTts" class="w-6 h-6 accent-[#FFD600] cursor-pointer">
+                        <span>Voix du téléphone (instantanée, hors-ligne)</span>
+                    </label>
+                    <div class="flex flex-col gap-1">
+                        <label for="voiceSelect" class="text-sm text-[#DDDDDD]">Voix du téléphone (Français) :</label>
+                        <select id="voiceSelect" class="w-full p-3 rounded-xl bg-black text-white border-2 border-[#666666] text-base focus:border-[#FFD600]">
+                            <option value="">Chargement des voix françaises...</option>
+                        </select>
+                    </div>
                 </div>
                 <div class="flex flex-col gap-2">
                     <div class="flex justify-between items-center">
@@ -243,7 +249,7 @@
                     <input type="password" id="openaiApiKey" placeholder="sk-..." autocomplete="off" class="w-full p-3 rounded-xl bg-black text-white border-2 border-[#666666] text-base focus:border-[#FFD600]">
                 </div>
 
-                <p class="text-xs text-[#777777] text-center pt-4">Version v3.2.7-piper — Script corrigé + pleine largeur iPad</p>
+                <p class="text-xs text-[#777777] text-center pt-4">Version v3.2.8-piper — Choix exclusif Piper / Voix locale</p>
             </div>
         </div>
     </div>
@@ -303,7 +309,10 @@
             const extractedTextEl = document.getElementById('extractedText');
             const statusMessage = document.getElementById('statusMessage');
             const usePiperTtsCheckbox = document.getElementById('usePiperTts');
+            const piperCard = document.getElementById('piperCard');
             const piperSpeakerSelect = document.getElementById('piperSpeakerSelect');
+            const useLocalTtsCheckbox = document.getElementById('useLocalTts');
+            const localVoiceCard = document.getElementById('localVoiceCard');
             const voiceSelect = document.getElementById('voiceSelect');
             const rateSlider = document.getElementById('rateSlider');
             const rateValue = document.getElementById('rateValue');
@@ -456,17 +465,49 @@
             geminiApiKeyInput.value = safeGetStorage('liseuse_gemini_key') || '';
             openaiApiKeyInput.value = safeGetStorage('liseuse_openai_key') || '';
             usePiperTtsCheckbox.checked = safeGetStorage('liseuse_use_piper') !== 'false';
+            useLocalTtsCheckbox.checked = !usePiperTtsCheckbox.checked;
             piperSpeakerSelect.value = safeGetStorage('liseuse_piper_speaker') || '0';
             useGeminiApiCheckbox.checked = safeGetStorage('liseuse_use_gemini') === 'true';
             useGeminiTtsCheckbox.checked = safeGetStorage('liseuse_use_gemini_tts') === 'true';
             geminiVoiceSelect.value = safeGetStorage('liseuse_gemini_voice') || 'Aoede';
             useOpenaiApiCheckbox.checked = safeGetStorage('liseuse_use_openai') === 'true';
 
+            function syncVoiceCardsUI() {
+                const piperActive = usePiperTtsCheckbox.checked;
+                piperCard.classList.toggle('border-[#FFD600]', piperActive);
+                piperCard.classList.toggle('border-[#444444]', !piperActive);
+                localVoiceCard.classList.toggle('border-[#FFD600]', !piperActive);
+                localVoiceCard.classList.toggle('border-[#444444]', piperActive);
+                piperCard.querySelector('label').classList.toggle('text-[#FFD600]', piperActive);
+                piperCard.querySelector('label').classList.toggle('text-[#DDDDDD]', !piperActive);
+                localVoiceCard.querySelector('label').classList.toggle('text-[#FFD600]', !piperActive);
+                localVoiceCard.querySelector('label').classList.toggle('text-[#DDDDDD]', piperActive);
+            }
+            syncVoiceCardsUI();
+
             geminiApiKeyInput.addEventListener('change', () => safeSetStorage('liseuse_gemini_key', geminiApiKeyInput.value.trim()));
             openaiApiKeyInput.addEventListener('change', () => safeSetStorage('liseuse_openai_key', openaiApiKeyInput.value.trim()));
             usePiperTtsCheckbox.addEventListener('change', () => {
+                if (usePiperTtsCheckbox.checked) {
+                    useLocalTtsCheckbox.checked = false;
+                } else {
+                    useLocalTtsCheckbox.checked = true;
+                }
                 safeSetStorage('liseuse_use_piper', usePiperTtsCheckbox.checked ? 'true' : 'false');
+                syncVoiceCardsUI();
                 updateAudioPrepBarUI();
+                if (chunks.length > 0 && usePiperTtsCheckbox.checked) scheduleAllChunksPreload(currentChunkIndex);
+            });
+            useLocalTtsCheckbox.addEventListener('change', () => {
+                if (useLocalTtsCheckbox.checked) {
+                    usePiperTtsCheckbox.checked = false;
+                } else {
+                    usePiperTtsCheckbox.checked = true;
+                }
+                safeSetStorage('liseuse_use_piper', usePiperTtsCheckbox.checked ? 'true' : 'false');
+                syncVoiceCardsUI();
+                updateAudioPrepBarUI();
+                if (chunks.length > 0 && usePiperTtsCheckbox.checked) scheduleAllChunksPreload(currentChunkIndex);
             });
             piperSpeakerSelect.addEventListener('change', () => {
                 safeSetStorage('liseuse_piper_speaker', piperSpeakerSelect.value);
