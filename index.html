@@ -9,6 +9,7 @@
     <meta name="theme-color" content="#000000">
     <title>LISEUSE — Interface optimisée</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
     <style>
         :root {
             --bg-main: #000000;
@@ -77,13 +78,16 @@
             transition: clip-path 0.25s linear;
         }
 
-        /* Zone centrale de défilement du texte */
+        /* Zone centrale en ligne horizontale continue (défilement droite -> gauche) */
         #textScrollArea {
-            overflow-y: auto;
+            display: flex;
+            align-items: center;
+            overflow-x: auto;
+            overflow-y: hidden;
             -webkit-overflow-scrolling: touch;
         }
         #textScrollArea::-webkit-scrollbar {
-            width: 8px;
+            height: 8px;
         }
         #textScrollArea::-webkit-scrollbar-track {
             background: #0A0A0A;
@@ -91,6 +95,12 @@
         #textScrollArea::-webkit-scrollbar-thumb {
             background: #FFD600;
             border-radius: 9999px;
+        }
+        #readerText {
+            white-space: nowrap;
+            display: inline-block;
+            padding-left: 45vw;
+            padding-right: 45vw;
         }
     </style>
 </head>
@@ -114,9 +124,9 @@
             Initialisation...
         </div>
 
-        <!-- ZONE 2 : TEXTE CONTINU DÉFILANT -->
-        <section id="textScrollArea" class="h-[34%] w-full border-b-4 border-white bg-[#0A0A0A] px-5 py-4">
-            <p id="readerText" class="text-white font-bold leading-relaxed whitespace-pre-line" style="font-size: 22px;">
+        <!-- ZONE 2 : TEXTE CONTINU HORIZONTAL (défilement droite -> gauche) -->
+        <section id="textScrollArea" class="h-[34%] w-full border-b-4 border-white bg-[#0A0A0A]">
+            <p id="readerText" class="text-white font-bold leading-none" style="font-size: 42px;">
                 Chargement de l'exemple...
             </p>
         </section>
@@ -207,8 +217,19 @@
                     </div>
                     <input type="range" id="rateSlider" min="0.7" max="1.5" step="0.05" value="1.0" class="w-full cursor-pointer">
                 </div>
+            </div>
 
-                <p class="text-xs text-[#777777] text-center pt-4">v3.4.6-piper — Config Piper restaurée (onnxruntime 1.19.2)</p>
+            <!-- OCR HYBRIDE : GEMINI VISION (optionnel) / TESSERACT -->
+            <div class="pt-4 border-t border-[#333333] flex flex-col gap-3 pb-8">
+                <h3 class="font-bold text-[#FFD600] text-xl">✨ Lecture photo (OCR)</h3>
+                <label class="flex items-center gap-3 py-1 text-base text-[#DDDDDD] font-bold cursor-pointer">
+                    <input type="checkbox" id="useGeminiApi" class="w-6 h-6 accent-[#FFD600] cursor-pointer">
+                    <span>Utiliser l'API Gemini si une clé est saisie (sinon Tesseract gratuit)</span>
+                </label>
+                <input type="password" id="geminiApiKey" placeholder="Clé API Google Gemini (AIza...)" autocomplete="off" class="w-full p-3 rounded-xl bg-black text-white border-2 border-[#666666] text-base focus:border-[#FFD600]">
+                <p class="text-xs text-[#999999]">La clé reste stockée uniquement dans votre navigateur. Si elle est vide ou échoue, Tesseract prend le relais automatiquement.</p>
+
+                <p class="text-xs text-[#777777] text-center pt-4">v3.4.9-piper — OCR Gemini/Tesseract + Défilement horizontal</p>
             </div>
         </div>
     </div>
@@ -219,10 +240,10 @@
 
             const SAMPLE_TEXT = [
                 "Bienvenue dans la Liseuse Facile. Cette version conserve exactement la même mise en page épurée à quatre grandes zones et très fort contraste, tout en réunissant votre document en un seul texte continu.",
-                "La zone centrale affiche désormais votre texte et défile doucement pendant la lecture afin que vous puissiez suivre votre écoute facilement. Vous pouvez ajuster la taille des caractères dans le menu Paramètres en haut à gauche.",
+                "La zone centrale affiche désormais votre texte sur une seule ligne horizontale qui défile doucement de la droite vers la gauche pendant la lecture. Vous pouvez ajuster la taille des caractères dans le menu Paramètres en haut à gauche.",
                 "Le grand bouton Lecture en bas sert aussi de barre de progression verticale : il démarre avec un triangle blanc sur fond noir, puis se remplit de jaune de bas en haut jusqu'à devenir un triangle noir sur fond jaune lorsque l'audio est prêt.",
                 "Les deux grands boutons -10 s et +10 s vous permettent de reculer ou d'avancer directement dans la lecture audio à tout moment, sans jamais vous soucier des numéros de pages."
-            ].join("\n\n");
+            ].join("  •  ");
 
             const btnOpenMenu = document.getElementById('btnOpenMenu');
             const btnCloseMenu = document.getElementById('btnCloseMenu');
@@ -256,8 +277,11 @@
             const rateSlider = document.getElementById('rateSlider');
             const rateValue = document.getElementById('rateValue');
 
+            const useGeminiApiCheckbox = document.getElementById('useGeminiApi');
+            const geminiApiKeyInput = document.getElementById('geminiApiKey');
+
             let currentText = SAMPLE_TEXT;
-            let currentFontSize = 22;
+            let currentFontSize = 42;
             let playbackRate = 1.0;
             let usePiper = true;
             let selectedVoiceURI = '';
@@ -268,8 +292,8 @@
             let currentPositionSec = 0;
             let scrollRafId = null;
             let lastFrameTime = 0;
-            let targetScrollTop = 0;
-            let smoothedScrollTop = 0;
+            let targetScrollLeft = 0;
+            let smoothedScrollLeft = 0;
             let voiceCheckTimer = null;
 
             let sharedAudio = null;
@@ -319,6 +343,29 @@
                 }
             }
 
+            function syncVoiceChoice() {
+                chkUsePiper.checked = usePiper;
+                chkUseLocal.checked = !usePiper;
+                piperCard.style.borderColor = usePiper ? '#FFD600' : '#333333';
+                localCard.style.borderColor = !usePiper ? '#FFD600' : '#333333';
+            }
+
+            function loadFrenchVoices() {
+                if (!('speechSynthesis' in window)) {
+                    voiceSelect.innerHTML = '<option value="">Synthèse vocale non prise en charge</option>';
+                    return;
+                }
+                const voices = (window.speechSynthesis.getVoices() || []).filter(v => v.lang && v.lang.toLowerCase().startsWith('fr'));
+                voiceSelect.innerHTML = '<option value="">Voix par défaut du système</option>';
+                voices.forEach((v) => {
+                    const opt = document.createElement('option');
+                    opt.value = v.voiceURI;
+                    opt.textContent = `${v.name} (${v.lang})`;
+                    if (v.voiceURI === selectedVoiceURI) opt.selected = true;
+                    voiceSelect.appendChild(opt);
+                });
+            }
+
             function estimateDuration(text) {
                 const words = (text || '').trim().split(/\s+/).filter(Boolean).length;
                 return Math.max(5, Math.round((words / 150) * 60 / playbackRate));
@@ -339,10 +386,10 @@
             function updateScroll() {
                 if (audioDurationEst <= 0) return;
                 const ratio = Math.max(0, Math.min(1, currentPositionSec / audioDurationEst));
-                const maxScroll = Math.max(0, textScrollArea.scrollHeight - textScrollArea.clientHeight);
-                targetScrollTop = ratio * maxScroll;
-                smoothedScrollTop = targetScrollTop;
-                textScrollArea.scrollTop = targetScrollTop;
+                const maxScroll = Math.max(0, textScrollArea.scrollWidth - textScrollArea.clientWidth);
+                targetScrollLeft = ratio * maxScroll;
+                smoothedScrollLeft = targetScrollLeft;
+                textScrollArea.scrollLeft = targetScrollLeft;
             }
 
             function stopScrollLoop() {
@@ -355,7 +402,7 @@
             function startScrollLoop() {
                 stopScrollLoop();
                 lastFrameTime = performance.now();
-                smoothedScrollTop = textScrollArea.scrollTop;
+                smoothedScrollLeft = textScrollArea.scrollLeft;
 
                 const step = (now) => {
                     if (!isPlaying) {
@@ -373,12 +420,12 @@
                     }
 
                     const ratio = audioDurationEst > 0 ? Math.max(0, Math.min(1, currentPositionSec / audioDurationEst)) : 0;
-                    const maxScroll = Math.max(0, textScrollArea.scrollHeight - textScrollArea.clientHeight);
-                    targetScrollTop = ratio * maxScroll;
+                    const maxScroll = Math.max(0, textScrollArea.scrollWidth - textScrollArea.clientWidth);
+                    targetScrollLeft = ratio * maxScroll;
 
-                    const diff = targetScrollTop - smoothedScrollTop;
-                    smoothedScrollTop += diff * Math.min(1, dt * 8);
-                    textScrollArea.scrollTop = smoothedScrollTop;
+                    const diff = targetScrollLeft - smoothedScrollLeft;
+                    smoothedScrollLeft += diff * Math.min(1, dt * 8);
+                    textScrollArea.scrollLeft = smoothedScrollLeft;
 
                     if (currentPositionSec >= audioDurationEst && (!sharedAudio || !currentAudioUrl)) {
                         stopSpeech();
@@ -468,9 +515,9 @@
 
             function setDocumentText(text) {
                 stopSpeech();
-                currentText = (text || '').trim();
+                currentText = (text || '').replace(/\s+/g, ' ').trim();
                 readerText.textContent = currentText || "Aucun texte chargé. Ouvrez le menu ☰ pour importer des photos.";
-                textScrollArea.scrollTop = 0;
+                textScrollArea.scrollLeft = 0;
                 currentPositionSec = 0;
                 audioDurationEst = estimateDuration(currentText);
                 if (currentText) {
@@ -561,7 +608,7 @@
 
                     voiceCheckTimer = setTimeout(() => {
                         if (!started) {
-                            setStatus("Aucun son détecté. Vérifiez que le mode silencieux est désactivé et que la page est ouverte dans Safari/Chrome.", true);
+                            setStatus("Aucun son détecté. Vérifiez le mode silencieux et Safari/Chrome.", true);
                         }
                     }, 1200);
                 } catch (e) {
@@ -606,40 +653,117 @@
                 startScrollLoop();
             }
 
-            function loadFrenchVoices() {
-                if (!('speechSynthesis' in window)) {
-                    voiceSelect.innerHTML = '<option value="">Non disponible</option>';
+            btnPlayPause.addEventListener('click', () => {
+                if (!currentText) {
+                    setStatus("Aucun texte à lire. Importez des photos via ☰.", true);
                     return;
                 }
-                try {
-                    const all = window.speechSynthesis.getVoices() || [];
-                    const fr = all.filter(v => (v.lang || '').toLowerCase().startsWith('fr'));
-                    const list = fr.length ? fr : all;
-                    const defaultOpt = `<option value="" ${!selectedVoiceURI ? 'selected' : ''}>Voix par défaut du système</option>`;
-                    const opts = list.map(v => {
-                        const sel = v.voiceURI === selectedVoiceURI ? 'selected' : '';
-                        return `<option value="${v.voiceURI}" ${sel}>${v.name} (${v.lang})</option>`;
-                    }).join('');
-                    voiceSelect.innerHTML = defaultOpt + opts;
-                } catch (e) {}
-            }
-
-            function syncVoiceChoice() {
-                chkUsePiper.checked = usePiper;
-                chkUseLocal.checked = !usePiper;
-                piperCard.classList.toggle('border-[#FFD600]', usePiper);
-                piperCard.classList.toggle('border-[#333333]', !usePiper);
-                localCard.classList.toggle('border-[#FFD600]', !usePiper);
-                localCard.classList.toggle('border-[#333333]', usePiper);
-            }
-
-            btnPlayPause.addEventListener('click', () => {
-                if (!currentText) return;
-                if (!isPrepared) return;
-                if (isPlaying) stopSpeech();
-                else {
-                    if (currentPositionSec >= audioDurationEst - 0.5) currentPositionSec = 0;
+                if (!isPrepared) {
+                    setStatus("Préparation audio en cours...");
+                    return;
+                }
+                if (isPlaying) {
+                    stopSpeech();
+                    setStatus("Lecture en pause.");
+                } else {
+                    if (currentPositionSec >= audioDurationEst - 0.5) {
+                        currentPositionSec = 0;
+                    }
                     startSpeechFrom(currentPositionSec);
+                }
+            });
+
+            function fileToBase64(file) {
+                return new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = () => resolve((reader.result || '').toString().split(',')[1]);
+                    reader.onerror = reject;
+                    reader.readAsDataURL(file);
+                });
+            }
+
+            async function extractTextWithGemini(file, geminiKey) {
+                const base64Data = await fileToBase64(file);
+                const mimeType = file.type || 'image/jpeg';
+                let lastStatus = 0;
+                for (const model of ['gemini-2.5-flash-lite', 'gemini-2.0-flash']) {
+                    const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(geminiKey)}`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                            contents: [{
+                                parts: [
+                                    { text: 'Extrais uniquement le texte de cette page de livre ou de magazine en français. Recolle les mots coupés en fin de ligne, ignore le numéro de page et ne rajoute aucun commentaire.' },
+                                    { inline_data: { mime_type: mimeType, data: base64Data } }
+                                ]
+                            }]
+                        })
+                    });
+                    if (resp.ok) {
+                        const data = await resp.json();
+                        return (data?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
+                    }
+                    lastStatus = resp.status;
+                    if (resp.status !== 404) throw new Error(`Gemini (${resp.status})`);
+                }
+                throw new Error(`Gemini (${lastStatus})`);
+            }
+
+            galleryInput.addEventListener('change', async (e) => {
+                const files = Array.from(e.target.files || []);
+                if (!files.length) return;
+                stopSpeech();
+                isPrepared = false;
+                setPlayProgress(2);
+
+                const geminiKey = (geminiApiKeyInput.value || '').trim();
+                const shouldTryGemini = useGeminiApiCheckbox.checked && !!geminiKey;
+
+                try {
+                    const extractedParts = [];
+                    for (let i = 0; i < files.length; i++) {
+                        const file = files[i];
+                        let pageText = '';
+
+                        if (shouldTryGemini) {
+                            setStatus(`Analyse Gemini (image ${i + 1}/${files.length})...`);
+                            setPlayProgress(5 + (i / files.length) * 30);
+                            try {
+                                pageText = await extractTextWithGemini(file, geminiKey);
+                            } catch (gemErr) {
+                                setStatus(`Gemini indisponible (${gemErr.message}). Repli sur Tesseract...`, true);
+                            }
+                        }
+
+                        if (!pageText) {
+                            const result = await Tesseract.recognize(file, 'fra', {
+                                logger: (m) => {
+                                    if (m && m.status === 'recognizing text' && typeof m.progress === 'number') {
+                                        const ocrPct = ((i + m.progress) / files.length) * 35;
+                                        setPlayProgress(Math.max(2, ocrPct));
+                                        setStatus(`Extraction Tesseract (image ${i + 1}/${files.length}) : ${Math.round(m.progress * 100)} %`);
+                                    }
+                                }
+                            });
+                            pageText = (result && result.data && result.data.text ? result.data.text : '').trim();
+                        }
+
+                        if (pageText) extractedParts.push(pageText);
+                    }
+
+                    const fullText = extractedParts.join('  •  ').replace(/\s+/g, ' ').trim();
+                    if (!fullText) {
+                        setStatus("Aucun texte lisible n'a été détecté dans l'image.", true);
+                        setPlayProgress(0);
+                    } else {
+                        setDocumentText(fullText);
+                    }
+                } catch (err) {
+                    console.error('OCR error:', err);
+                    setStatus(`Erreur d'analyse OCR : ${err && err.message ? err.message : 'inconnue'}.`, true);
+                    setPlayProgress(0);
+                } finally {
+                    galleryInput.value = '';
                 }
             });
 
@@ -686,13 +810,6 @@
                 settingsModal.classList.add('hidden');
                 galleryInput.click();
             });
-            galleryInput.addEventListener('change', (e) => {
-                const files = Array.from(e.target.files || []);
-                if (!files.length) return;
-                const label = files.length === 1 ? "1 image importée" : `${files.length} images assemblées`;
-                setDocumentText(`Document importé (${label}).\n\n` + SAMPLE_TEXT);
-                galleryInput.value = '';
-            });
 
             btnSampleText.addEventListener('click', () => {
                 setDocumentText(SAMPLE_TEXT);
@@ -704,14 +821,16 @@
             });
 
             btnFontMinus.addEventListener('click', () => {
-                currentFontSize = Math.max(16, currentFontSize - 2);
+                currentFontSize = Math.max(20, currentFontSize - 4);
                 readerText.style.fontSize = currentFontSize + 'px';
                 safeSet('liseuse_font_size', currentFontSize);
+                updateScroll();
             });
             btnFontPlus.addEventListener('click', () => {
-                currentFontSize = Math.min(44, currentFontSize + 2);
+                currentFontSize = Math.min(96, currentFontSize + 4);
                 readerText.style.fontSize = currentFontSize + 'px';
                 safeSet('liseuse_font_size', currentFontSize);
+                updateScroll();
             });
 
             rateSlider.addEventListener('input', () => {
@@ -743,11 +862,20 @@
                 safeSet('liseuse_voice_uri', selectedVoiceURI);
             });
 
+            useGeminiApiCheckbox.addEventListener('change', () => {
+                safeSet('liseuse_use_gemini', useGeminiApiCheckbox.checked ? '1' : '0');
+            });
+            geminiApiKeyInput.addEventListener('change', () => {
+                safeSet('liseuse_gemini_key', geminiApiKeyInput.value.trim());
+            });
+
             // Init
-            currentFontSize = parseInt(safeGet('liseuse_font_size', '22'), 10) || 22;
+            currentFontSize = parseInt(safeGet('liseuse_font_size', '42'), 10) || 42;
             playbackRate = parseFloat(safeGet('liseuse_rate', '1.0')) || 1.0;
             usePiper = safeGet('liseuse_use_piper', '1') !== '0';
             selectedVoiceURI = safeGet('liseuse_voice_uri', '');
+            geminiApiKeyInput.value = safeGet('liseuse_gemini_key', '');
+            useGeminiApiCheckbox.checked = safeGet('liseuse_use_gemini', '0') === '1';
 
             readerText.style.fontSize = currentFontSize + 'px';
             rateSlider.value = playbackRate;
