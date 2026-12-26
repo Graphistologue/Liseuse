@@ -166,8 +166,17 @@
         </div>
 
         <div class="flex-1 overflow-y-auto px-5 py-6 max-w-2xl w-full mx-auto flex flex-col gap-6 text-lg">
-            <div class="rounded-2xl bg-[#111111] border-2 border-[#444444] p-4">
+            <div class="rounded-2xl bg-[#111111] border-2 border-[#444444] p-4 flex flex-col gap-3">
                 <p id="statusMessage" class="text-lg font-bold text-[#FFD600] break-words">Prêt.</p>
+                <div class="pt-2 border-t border-[#333333] flex flex-col gap-2">
+                    <div class="flex items-center justify-between">
+                        <span class="text-sm font-bold text-[#CCCCCC] uppercase tracking-wide">Historique des étapes</span>
+                        <button id="btnClearLog" type="button" class="px-3 py-1 rounded-lg bg-[#1A1A1A] hover:bg-[#2A2A2A] text-xs font-bold text-[#FFD600] border border-[#FFD600]/60 cursor-pointer">Effacer</button>
+                    </div>
+                    <div id="statusLog" class="max-h-40 overflow-y-auto flex flex-col gap-1.5 text-xs sm:text-sm font-mono text-[#DDDDDD] bg-black/60 rounded-xl p-3 border border-[#333333]">
+                        <!-- Rempli dynamiquement -->
+                    </div>
+                </div>
             </div>
 
             <div class="flex flex-col gap-3">
@@ -229,7 +238,7 @@
                 <input type="password" id="geminiApiKey" placeholder="Clé API Google Gemini (AIza...)" autocomplete="off" class="w-full p-3 rounded-xl bg-black text-white border-2 border-[#666666] text-base focus:border-[#FFD600]">
                 <p class="text-xs text-[#999999]">Activée automatiquement si une clé est enregistrée. En cas de clé vide, quota épuisé ou indisponibilité, Tesseract prend le relais.</p>
 
-                <p class="text-xs text-[#777777] text-center pt-4">v3.5.3-piper — Liste modèles Gemini restaurée</p>
+                <p class="text-xs text-[#777777] text-center pt-4">v3.5.4-piper — Historique complet des messages</p>
             </div>
         </div>
     </div>
@@ -258,6 +267,8 @@
             const textScrollArea = document.getElementById('textScrollArea');
             const readerText = document.getElementById('readerText');
             const statusMessage = document.getElementById('statusMessage');
+            const statusLog = document.getElementById('statusLog');
+            const btnClearLog = document.getElementById('btnClearLog');
             const liveBanner = document.getElementById('liveBanner');
 
             const btnRewind10 = document.getElementById('btnRewind10');
@@ -301,6 +312,9 @@
             let piperTtsModule = null;
             let prepRunId = 0;
 
+            const logHistory = [];
+            const MAX_LOG_ENTRIES = 60;
+
             const PIPER_VOICE_ID = 'fr_FR-upmc-medium';
             const ONNX_WASM_PATHS = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.19.2/dist/';
 
@@ -333,6 +347,34 @@
             function safeGet(k, fb) { try { const v = localStorage.getItem(k); return v !== null ? v : fb; } catch (e) { return fb; } }
             function safeSet(k, v) { try { localStorage.setItem(k, String(v)); } catch (e) {} }
 
+            function formatTimeNow() {
+                try {
+                    return new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                } catch (e) {
+                    return '';
+                }
+            }
+
+            function renderLogHistory() {
+                if (!statusLog) return;
+                statusLog.innerHTML = '';
+                if (!logHistory.length) {
+                    const empty = document.createElement('p');
+                    empty.className = 'text-[#777777] italic';
+                    empty.textContent = 'Aucune étape enregistrée.';
+                    statusLog.appendChild(empty);
+                    return;
+                }
+                for (let i = logHistory.length - 1; i >= 0; i--) {
+                    const entry = logHistory[i];
+                    const row = document.createElement('div');
+                    row.className = 'leading-snug break-words border-b border-[#222222] pb-1 last:border-b-0 last:pb-0';
+                    row.style.color = entry.isError ? '#FF6B6B' : '#DDDDDD';
+                    row.textContent = `[${entry.time}] ${entry.msg}`;
+                    statusLog.appendChild(row);
+                }
+            }
+
             function setStatus(msg, isError = false) {
                 statusMessage.textContent = msg;
                 statusMessage.style.color = isError ? '#FF6B6B' : '#FFD600';
@@ -341,6 +383,19 @@
                     liveBanner.style.color = isError ? '#FF6B6B' : '#FFD600';
                     liveBanner.style.borderBottomColor = isError ? '#FF6B6B' : '#FFD600';
                 }
+                const last = logHistory[logHistory.length - 1];
+                if (!last || last.msg !== msg || last.isError !== isError) {
+                    logHistory.push({ time: formatTimeNow(), msg, isError });
+                    if (logHistory.length > MAX_LOG_ENTRIES) logHistory.shift();
+                    renderLogHistory();
+                }
+            }
+
+            if (btnClearLog) {
+                btnClearLog.addEventListener('click', () => {
+                    logHistory.length = 0;
+                    renderLogHistory();
+                });
             }
 
             function syncVoiceChoice() {
@@ -716,7 +771,6 @@
                     };
                     img.onerror = () => {
                         URL.revokeObjectURL(objUrl);
-                        // Repli direct FileReader si le format est spécial
                         const reader = new FileReader();
                         reader.onload = () => resolve(String(reader.result || ''));
                         reader.onerror = () => reject(new Error("Impossible de lire ce fichier image sur votre appareil."));
@@ -862,6 +916,7 @@
 
             btnOpenMenu.addEventListener('click', () => {
                 loadFrenchVoices();
+                renderLogHistory();
                 settingsModal.classList.remove('hidden');
             });
             btnCloseMenu.addEventListener('click', () => settingsModal.classList.add('hidden'));
