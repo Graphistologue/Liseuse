@@ -66,7 +66,6 @@
             animation: cameraFlash 220ms ease-out forwards;
         }
 
-        /* Animation douce limitée uniquement à la zone déjà remplie */
         @keyframes audioBarPulse {
             0%, 100% { opacity: 1; }
             50% { opacity: 0.65; }
@@ -113,7 +112,6 @@
             <div id="selectorSession" class="hidden flex-col items-center justify-center gap-2 w-full max-w-xs">
                 <span id="sessionStateLabel" class="text-2xl sm:text-3xl font-black uppercase tracking-widest text-[#FFD600]">PRÊT</span>
                 <span id="chunkCounter" class="text-5xl sm:text-6xl font-black tracking-tight text-white">1 / 1</span>
-                <!-- Barre horizontale de progression réelle (blocs audio prêts / total) -->
                 <div id="audioPrepBarWrap" class="w-full h-4 mt-1 rounded-full bg-[#2A2A2A] border border-white/40 overflow-hidden" aria-hidden="true">
                     <div id="audioPrepBarFill" class="h-full bg-[#FFD600] transition-all duration-300 ease-out" style="width: 0%;"></div>
                 </div>
@@ -179,7 +177,6 @@
             <div class="pt-4 border-t border-[#333333] flex flex-col gap-4">
                 <h3 class="font-bold text-white text-xl">Voix de lecture</h3>
 
-                <!-- PIPER TTS LOCAL (GRATUITE, PAR DÉFAUT) -->
                 <div class="rounded-2xl bg-[#111111] border-2 border-[#FFD600] p-4 flex flex-col gap-3">
                     <label class="flex items-center gap-3 text-base text-[#FFD600] font-bold cursor-pointer">
                         <input type="checkbox" id="usePiperTts" class="w-6 h-6 accent-[#FFD600] cursor-pointer" checked>
@@ -246,7 +243,7 @@
                     <input type="password" id="openaiApiKey" placeholder="sk-..." autocomplete="off" class="w-full p-3 rounded-xl bg-black text-white border-2 border-[#666666] text-base focus:border-[#FFD600]">
                 </div>
 
-                <p class="text-xs text-[#777777] text-center pt-4">Version v3.2.6-piper — Pleine largeur iPad + voix iOS</p>
+                <p class="text-xs text-[#777777] text-center pt-4">Version v3.2.7-piper — Script corrigé + pleine largeur iPad</p>
             </div>
         </div>
     </div>
@@ -276,6 +273,7 @@
 
     <script>
         document.addEventListener('DOMContentLoaded', () => {
+            // Sélecteurs DOM
             const btnOpenMenu = document.getElementById('btnOpenMenu');
             const btnCloseMenu = document.getElementById('btnCloseMenu');
             const settingsModal = document.getElementById('settingsModal');
@@ -309,55 +307,51 @@
             const voiceSelect = document.getElementById('voiceSelect');
             const rateSlider = document.getElementById('rateSlider');
             const rateValue = document.getElementById('rateValue');
-            btnOpenMenu.addEventListener('click', () => {
-                settingsModal.classList.remove('hidden');
-                loadFrenchVoices();
-            });
-            btnCloseMenu.addEventListener('click', () => settingsModal.classList.add('hidden'));
-            btnFontMinus.addEventListener('click', () => { if (currentFontSize > 16) { currentFontSize -= 2; extractedTextEl.style.fontSize = currentFontSize + 'px'; } });
-            btnFontPlus.addEventListener('click', () => { if (currentFontSize < 44) { currentFontSize += 2; extractedTextEl.style.fontSize = currentFontSize + 'px'; } });
+            const geminiApiKeyInput = document.getElementById('geminiApiKey');
+            const openaiApiKeyInput = document.getElementById('openaiApiKey');
+            const useGeminiApiCheckbox = document.getElementById('useGeminiApi');
+            const useGeminiTtsCheckbox = document.getElementById('useGeminiTts');
+            const geminiVoiceSelect = document.getElementById('geminiVoiceSelect');
+            const useOpenaiApiCheckbox = document.getElementById('useOpenaiApi');
+            const cameraModal = document.getElementById('cameraModal');
+            const cameraVideo = document.getElementById('cameraVideo');
+            const cameraShotBadge = document.getElementById('cameraShotBadge');
+            const cameraFlashOverlay = document.getElementById('cameraFlashOverlay');
+            const captureCanvas = document.getElementById('captureCanvas');
+            const btnCapture = document.getElementById('btnCapture');
+            const btnCancelCamera = document.getElementById('btnCancelCamera');
+            const btnFinishCamera = document.getElementById('btnFinishCamera');
 
-            function loadFrenchVoices() {
-                if (!('speechSynthesis' in window)) { voiceSelect.innerHTML = '<option value="">Synthèse vocale non prise en charge</option>'; return; }
-                const allVoices = window.speechSynthesis.getVoices() || [];
-                const previousSelectedName = (voiceSelect.value !== '' && frenchVoices[voiceSelect.value]) ? frenchVoices[voiceSelect.value].name : '';
-                frenchVoices = allVoices.filter(v => v.lang && v.lang.toLowerCase().startsWith('fr'));
-                if (frenchVoices.length === 0) {
-                    voiceSelect.innerHTML = '<option value="">Voix française par défaut</option>';
-                    return;
-                }
-                const scoreVoice = (v) => {
-                    const label = `${v.name || ''} ${v.voiceURI || ''}`;
-                    if (/premium|am[eé]lior|enhanced|natural|siri/i.test(label)) return 0;
-                    if (/thomas|audrey|am[eé]lie|aurelie|marie|nicolas/i.test(label)) return 1;
-                    return 2;
-                };
-                frenchVoices.sort((a, b) => scoreVoice(a) - scoreVoice(b));
-                voiceSelect.innerHTML = '';
-                let restoreIndex = 0;
-                frenchVoices.forEach((voice, idx) => {
-                    const opt = document.createElement('option');
-                    opt.value = idx;
-                    const isEnhanced = /premium|am[eé]lior|enhanced|natural|siri/i.test(`${voice.name || ''} ${voice.voiceURI || ''}`);
-                    opt.textContent = `${voice.name}${isEnhanced ? ' ★' : ''} (${voice.lang})`;
-                    voiceSelect.appendChild(opt);
-                    if (previousSelectedName && voice.name === previousSelectedName) restoreIndex = idx;
-                });
-                voiceSelect.value = String(restoreIndex);
-            }
+            // État global
+            let chunks = [];
+            let currentChunkIndex = 0;
+            let currentFontSize = 20;
+            let isSpeaking = false;
+            let isPaused = false;
+            let isAnalyzing = false;
+            let isFetchingAudio = false;
+            let speechRequestId = 0;
+            let activeAbortController = null;
+            let audioCache = new Map();
+            let preloadPromises = new Map();
+            let preloadQueue = [];
+            let isQueueRunning = false;
+            let currentPreloadingIndex = -1;
+            let frenchVoices = [];
+            let mediaStream = null;
+            let capturedBlobs = [];
+            let piperModule = null;
             let activeObjectUrl = null;
             let activeAudioRequestId = 0;
+            let sharedAudio = null;
+            try { sharedAudio = new Audio(); } catch (_) { sharedAudio = null; }
 
             const PIPER_VOICE_ID = 'fr_FR-upmc-medium';
             const ONNX_WASM_PATHS = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.19.2/dist/';
             const TARGET_WORDS_PER_CHUNK = 65;
 
-            function safeGetStorage(key) {
-                try { return localStorage.getItem(key); } catch (_) { return null; }
-            }
-            function safeSetStorage(key, val) {
-                try { localStorage.setItem(key, val); } catch (_) {}
-            }
+            function safeGetStorage(key) { try { return localStorage.getItem(key); } catch (_) { return null; } }
+            function safeSetStorage(key, val) { try { localStorage.setItem(key, val); } catch (_) {} }
 
             function splitTextIntoChunks(fullText, targetWords = TARGET_WORDS_PER_CHUNK) {
                 const cleaned = (fullText || '').replace(/\s+/g, ' ').trim();
@@ -366,7 +360,6 @@
                 const result = [];
                 let buffer = '';
                 let bufferWords = 0;
-
                 for (const rawSentence of sentences) {
                     const sentence = rawSentence.trim();
                     if (!sentence) continue;
@@ -397,15 +390,10 @@
 
             function updateSessionStateLabel() {
                 if (chunks.length === 0) return;
-                if (isFetchingAudio) {
-                    sessionStateLabel.textContent = 'PRÉPARATION...';
-                } else if (isSpeaking && !isPaused) {
-                    sessionStateLabel.textContent = 'LECTURE';
-                } else if (isPaused) {
-                    sessionStateLabel.textContent = 'EN PAUSE';
-                } else {
-                    sessionStateLabel.textContent = 'PRÊT';
-                }
+                if (isFetchingAudio) sessionStateLabel.textContent = 'PRÉPARATION...';
+                else if (isSpeaking && !isPaused) sessionStateLabel.textContent = 'LECTURE';
+                else if (isPaused) sessionStateLabel.textContent = 'EN PAUSE';
+                else sessionStateLabel.textContent = 'PRÊT';
             }
 
             function updateAudioPrepBarUI() {
@@ -422,7 +410,6 @@
                 }
                 const pct = Math.round((readyCount / chunks.length) * 100);
                 audioPrepBarFill.style.width = `${pct}%`;
-
                 if (readyCount >= chunks.length) {
                     audioPrepBarFill.classList.remove('audio-bar-working');
                     audioPrepLabel.textContent = 'Audio 100 % prêt';
@@ -465,6 +452,7 @@
 
             function getCurrentText() { return chunks[currentChunkIndex] || ''; }
 
+            // Préférences
             geminiApiKeyInput.value = safeGetStorage('liseuse_gemini_key') || '';
             openaiApiKeyInput.value = safeGetStorage('liseuse_openai_key') || '';
             usePiperTtsCheckbox.checked = safeGetStorage('liseuse_use_piper') !== 'false';
@@ -505,22 +493,59 @@
                 return new Blob([wavBuffer], { type: 'audio/wav' });
             }
 
-            btnOpenMenu.addEventListener('click', () => settingsModal.classList.remove('hidden'));
-            btnCloseMenu.addEventListener('click', () => settingsModal.classList.add('hidden'));
-            btnFontMinus.addEventListener('click', () => { if (currentFontSize > 16) { currentFontSize -= 2; extractedTextEl.style.fontSize = currentFontSize + 'px'; } });
-            btnFontPlus.addEventListener('click', () => { if (currentFontSize < 44) { currentFontSize += 2; extractedTextEl.style.fontSize = currentFontSize + 'px'; } });
-
+            // Voix locales (avec gestion iOS / iPadOS)
             function loadFrenchVoices() {
-                if (!('speechSynthesis' in window)) { voiceSelect.innerHTML = '<option value="">Synthèse vocale non prise en charge</option>'; return; }
-                frenchVoices = window.speechSynthesis.getVoices().filter(v => v.lang && v.lang.toLowerCase().startsWith('fr'));
+                if (!('speechSynthesis' in window)) {
+                    voiceSelect.innerHTML = '<option value="">Synthèse vocale non prise en charge</option>';
+                    return;
+                }
+                const allVoices = window.speechSynthesis.getVoices() || [];
+                const previousName = (voiceSelect.value !== '' && frenchVoices[voiceSelect.value]) ? frenchVoices[voiceSelect.value].name : '';
+                frenchVoices = allVoices.filter(v => v.lang && v.lang.toLowerCase().startsWith('fr'));
+                if (frenchVoices.length === 0) {
+                    voiceSelect.innerHTML = '<option value="">Voix française par défaut</option>';
+                    return;
+                }
+                const scoreVoice = (v) => {
+                    const label = `${v.name || ''} ${v.voiceURI || ''}`;
+                    if (/premium|am[eé]lior|enhanced|natural|siri/i.test(label)) return 0;
+                    if (/thomas|audrey|am[eé]lie|aurelie|marie|nicolas/i.test(label)) return 1;
+                    return 2;
+                };
+                frenchVoices.sort((a, b) => scoreVoice(a) - scoreVoice(b));
                 voiceSelect.innerHTML = '';
-                if (frenchVoices.length === 0) { voiceSelect.innerHTML = '<option value="">Voix française par défaut</option>'; return; }
-                frenchVoices.sort((a, b) => (/amelior|enhanced|premium|natural|thomas|audrey|amelie/i.test(a.name) ? -1 : 0) - (/amelior|enhanced|premium|natural|thomas|audrey|amelie/i.test(b.name) ? -1 : 0));
+                let restoreIndex = 0;
                 frenchVoices.forEach((voice, idx) => {
-                    const opt = document.createElement('option'); opt.value = idx; opt.textContent = `${voice.name} (${voice.lang})`; voiceSelect.appendChild(opt);
+                    const opt = document.createElement('option');
+                    opt.value = idx;
+                    const isEnhanced = /premium|am[eé]lior|enhanced|natural|siri/i.test(`${voice.name || ''} ${voice.voiceURI || ''}`);
+                    opt.textContent = `${voice.name}${isEnhanced ? ' ★' : ''} (${voice.lang})`;
+                    voiceSelect.appendChild(opt);
+                    if (previousName && voice.name === previousName) restoreIndex = idx;
                 });
+                voiceSelect.value = String(restoreIndex);
+            }
+            if ('speechSynthesis' in window) {
+                loadFrenchVoices();
+                window.speechSynthesis.onvoiceschanged = loadFrenchVoices;
+                setTimeout(loadFrenchVoices, 500);
+                setTimeout(loadFrenchVoices, 1500);
             }
 
+            // Boutons menu & police
+            btnOpenMenu.addEventListener('click', () => {
+                settingsModal.classList.remove('hidden');
+                loadFrenchVoices();
+            });
+            btnCloseMenu.addEventListener('click', () => settingsModal.classList.add('hidden'));
+            btnFontMinus.addEventListener('click', () => {
+                if (currentFontSize > 16) { currentFontSize -= 2; extractedTextEl.style.fontSize = currentFontSize + 'px'; }
+            });
+            btnFontPlus.addEventListener('click', () => {
+                if (currentFontSize < 44) { currentFontSize += 2; extractedTextEl.style.fontSize = currentFontSize + 'px'; }
+            });
+
+            // Lecteur audio unique
             if (sharedAudio) {
                 sharedAudio.addEventListener('play', () => {
                     if (activeAudioRequestId !== speechRequestId) return;
@@ -528,18 +553,15 @@
                 });
                 sharedAudio.addEventListener('ended', () => {
                     if (activeObjectUrl) { URL.revokeObjectURL(activeObjectUrl); activeObjectUrl = null; }
-                    if (activeAudioRequestId === speechRequestId) {
-                        handleChunkEnded();
-                    }
+                    if (activeAudioRequestId === speechRequestId) handleChunkEnded();
                 });
                 sharedAudio.addEventListener('error', () => {
                     if (activeObjectUrl) { URL.revokeObjectURL(activeObjectUrl); activeObjectUrl = null; }
                     if (activeAudioRequestId === speechRequestId && sharedAudio.getAttribute('src')) {
-            if ('speechSynthesis' in window) {
-                loadFrenchVoices();
-                window.speechSynthesis.onvoiceschanged = loadFrenchVoices;
-                setTimeout(loadFrenchVoices, 500);
-                setTimeout(loadFrenchVoices, 1500);
+                        isSpeaking = false; isPaused = false; updatePlayButton(false);
+                        setStatus('Erreur de lecture audio.', true);
+                    }
+                });
             }
 
             rateSlider.addEventListener('input', () => {
@@ -569,8 +591,7 @@
                     updateSessionUI();
                     startSpeech(true);
                 } else {
-                    isSpeaking = false;
-                    isPaused = false;
+                    isSpeaking = false; isPaused = false;
                     if (sharedAudio) sharedAudio.removeAttribute('src');
                     updatePlayButton(false);
                     setStatus('Lecture terminée.');
@@ -628,7 +649,6 @@
                 const cacheKey = `piper:${chunkIndex}:${PIPER_VOICE_ID}:${speakerId}`;
                 if (audioCache.has(cacheKey)) return Promise.resolve(audioCache.get(cacheKey));
                 if (preloadPromises.has(cacheKey)) return preloadPromises.get(cacheKey);
-
                 const p = callPiperTts(text)
                     .then((wavBlob) => {
                         audioCache.set(cacheKey, wavBlob);
@@ -641,7 +661,6 @@
                         updateAudioPrepBarUI();
                         throw err;
                     });
-
                 preloadPromises.set(cacheKey, p);
                 return p;
             }
@@ -679,12 +698,8 @@
                     const speakerId = piperSpeakerSelect.value || '0';
                     const cacheKey = `piper:${idx}:${PIPER_VOICE_ID}:${speakerId}`;
                     if (audioCache.has(cacheKey)) continue;
-
                     currentPreloadingIndex = idx;
-                    try {
-                        await getOrStartPiperGeneration(idx, text, speakerId);
-                    } catch (_) {
-                    }
+                    try { await getOrStartPiperGeneration(idx, text, speakerId); } catch (_) {}
                     currentPreloadingIndex = -1;
                     await new Promise(resolve => setTimeout(resolve, 20));
                 }
@@ -716,11 +731,8 @@
             async function startSpeech(autoAdvance = false) {
                 const text = getCurrentText();
                 if (!text) { setStatus('Aucun texte chargé. Touchez + pour choisir des photos.', true); return; }
-                if (!autoAdvance) {
-                    stopSpeech();
-                } else {
-                    speechRequestId++;
-                }
+                if (!autoAdvance) stopSpeech();
+                else speechRequestId++;
                 const myRequestId = speechRequestId;
 
                 if (usePiperTtsCheckbox.checked) {
@@ -877,16 +889,11 @@
                     }
                     const fullText = extractedParts.join(' ');
                     chunks = splitTextIntoChunks(fullText);
-                    if (chunks.length === 0) {
-                        setStatus('Aucun texte détecté sur les images.', true);
-                    } else {
-                        setStatus(`${files.length} page(s) fusionnées en ${chunks.length} blocs de lecture.`);
-                    }
+                    if (chunks.length === 0) setStatus('Aucun texte détecté sur les images.', true);
+                    else setStatus(`${files.length} page(s) fusionnées en ${chunks.length} blocs de lecture.`);
                 } catch (err) { setStatus(`Erreur d'analyse : ${err.message || 'Erreur inconnue'}`, true); }
                 finally {
-                    isAnalyzing = false;
-                    updateSessionUI();
-                    galleryInput.value = '';
+                    isAnalyzing = false; updateSessionUI(); galleryInput.value = '';
                     if (chunks.length > 0) scheduleAllChunksPreload(0);
                 }
             }
