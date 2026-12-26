@@ -80,7 +80,7 @@
 
     <input type="file" id="galleryInput" accept="image/*" multiple class="hidden" aria-label="Sélectionner une ou plusieurs pages dans la photothèque">
 
-    <div class="w-full h-full max-w-xl mx-auto flex flex-col border-x-0 sm:border-x-4 border-white/20">
+    <div class="w-full h-full flex flex-col">
         <!-- ZONE 1 : EN-TÊTE -->
         <header class="h-[11%] min-h-[68px] flex items-center border-b-4 border-white bg-black shrink-0">
             <button id="btnOpenMenu" type="button" aria-label="Ouvrir les paramètres et options" class="h-full aspect-square flex items-center justify-center border-r-4 border-white text-white hover:bg-[#1A1A1A] tap-active cursor-pointer shrink-0">
@@ -246,7 +246,7 @@
                     <input type="password" id="openaiApiKey" placeholder="sk-..." autocomplete="off" class="w-full p-3 rounded-xl bg-black text-white border-2 border-[#666666] text-base focus:border-[#FFD600]">
                 </div>
 
-                <p class="text-xs text-[#777777] text-center pt-4">Version v3.2.5-piper — Compatible prévisualisation + lecteur unique</p>
+                <p class="text-xs text-[#777777] text-center pt-4">Version v3.2.6-piper — Pleine largeur iPad + voix iOS</p>
             </div>
         </div>
     </div>
@@ -309,41 +309,41 @@
             const voiceSelect = document.getElementById('voiceSelect');
             const rateSlider = document.getElementById('rateSlider');
             const rateValue = document.getElementById('rateValue');
-            const geminiApiKeyInput = document.getElementById('geminiApiKey');
-            const openaiApiKeyInput = document.getElementById('openaiApiKey');
-            const useGeminiApiCheckbox = document.getElementById('useGeminiApi');
-            const useGeminiTtsCheckbox = document.getElementById('useGeminiTts');
-            const geminiVoiceSelect = document.getElementById('geminiVoiceSelect');
-            const useOpenaiApiCheckbox = document.getElementById('useOpenaiApi');
-            const cameraModal = document.getElementById('cameraModal');
-            const cameraVideo = document.getElementById('cameraVideo');
-            const cameraShotBadge = document.getElementById('cameraShotBadge');
-            const cameraFlashOverlay = document.getElementById('cameraFlashOverlay');
-            const captureCanvas = document.getElementById('captureCanvas');
-            const btnCapture = document.getElementById('btnCapture');
-            const btnCancelCamera = document.getElementById('btnCancelCamera');
-            const btnFinishCamera = document.getElementById('btnFinishCamera');
+            btnOpenMenu.addEventListener('click', () => {
+                settingsModal.classList.remove('hidden');
+                loadFrenchVoices();
+            });
+            btnCloseMenu.addEventListener('click', () => settingsModal.classList.add('hidden'));
+            btnFontMinus.addEventListener('click', () => { if (currentFontSize > 16) { currentFontSize -= 2; extractedTextEl.style.fontSize = currentFontSize + 'px'; } });
+            btnFontPlus.addEventListener('click', () => { if (currentFontSize < 44) { currentFontSize += 2; extractedTextEl.style.fontSize = currentFontSize + 'px'; } });
 
-            let chunks = [];
-            let currentChunkIndex = 0;
-            let currentFontSize = 20;
-            let isSpeaking = false, isPaused = false, isAnalyzing = false;
-            let isFetchingAudio = false;
-            let speechRequestId = 0, activeAbortController = null;
-            let audioCache = new Map();
-            let preloadPromises = new Map();
-            let preloadQueue = [];
-            let isQueueRunning = false;
-            let currentPreloadingIndex = -1;
-            let frenchVoices = [], mediaStream = null, capturedBlobs = [];
-            let piperModule = null;
-
-            let sharedAudio = null;
-            try {
-                sharedAudio = new Audio();
-                sharedAudio.preload = 'auto';
-            } catch (_) {
-                sharedAudio = null;
+            function loadFrenchVoices() {
+                if (!('speechSynthesis' in window)) { voiceSelect.innerHTML = '<option value="">Synthèse vocale non prise en charge</option>'; return; }
+                const allVoices = window.speechSynthesis.getVoices() || [];
+                const previousSelectedName = (voiceSelect.value !== '' && frenchVoices[voiceSelect.value]) ? frenchVoices[voiceSelect.value].name : '';
+                frenchVoices = allVoices.filter(v => v.lang && v.lang.toLowerCase().startsWith('fr'));
+                if (frenchVoices.length === 0) {
+                    voiceSelect.innerHTML = '<option value="">Voix française par défaut</option>';
+                    return;
+                }
+                const scoreVoice = (v) => {
+                    const label = `${v.name || ''} ${v.voiceURI || ''}`;
+                    if (/premium|am[eé]lior|enhanced|natural|siri/i.test(label)) return 0;
+                    if (/thomas|audrey|am[eé]lie|aurelie|marie|nicolas/i.test(label)) return 1;
+                    return 2;
+                };
+                frenchVoices.sort((a, b) => scoreVoice(a) - scoreVoice(b));
+                voiceSelect.innerHTML = '';
+                let restoreIndex = 0;
+                frenchVoices.forEach((voice, idx) => {
+                    const opt = document.createElement('option');
+                    opt.value = idx;
+                    const isEnhanced = /premium|am[eé]lior|enhanced|natural|siri/i.test(`${voice.name || ''} ${voice.voiceURI || ''}`);
+                    opt.textContent = `${voice.name}${isEnhanced ? ' ★' : ''} (${voice.lang})`;
+                    voiceSelect.appendChild(opt);
+                    if (previousSelectedName && voice.name === previousSelectedName) restoreIndex = idx;
+                });
+                voiceSelect.value = String(restoreIndex);
             }
             let activeObjectUrl = null;
             let activeAudioRequestId = 0;
@@ -535,12 +535,12 @@
                 sharedAudio.addEventListener('error', () => {
                     if (activeObjectUrl) { URL.revokeObjectURL(activeObjectUrl); activeObjectUrl = null; }
                     if (activeAudioRequestId === speechRequestId && sharedAudio.getAttribute('src')) {
-                        isSpeaking = false; isPaused = false; updatePlayButton(false);
-                        setStatus('Erreur de lecture audio.', true);
-                    }
-                });
+            if ('speechSynthesis' in window) {
+                loadFrenchVoices();
+                window.speechSynthesis.onvoiceschanged = loadFrenchVoices;
+                setTimeout(loadFrenchVoices, 500);
+                setTimeout(loadFrenchVoices, 1500);
             }
-            if ('speechSynthesis' in window) { loadFrenchVoices(); window.speechSynthesis.onvoiceschanged = loadFrenchVoices; }
 
             rateSlider.addEventListener('input', () => {
                 const newRate = parseFloat(rateSlider.value) || 0.9;
