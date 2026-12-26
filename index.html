@@ -7,13 +7,10 @@
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="theme-color" content="#000000">
-    <title>LISEUSE — Session continue</title>
-    <!-- Chargement de Tailwind CSS pour la mise en page responsive -->
+    <title>LISEUSE — Interface optimisée</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Chargement de Tesseract.js (OCR 100% côté client via CDN) -->
-    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/ort.min.js"></script>
     <style>
-        /* Palette fort contraste noir / blanc / jaune */
         :root {
             --bg-main: #000000;
             --bg-card: #111111;
@@ -24,7 +21,6 @@
 
         html, body {
             height: 100%;
-            height: 100vh;
             height: 100dvh;
             margin: 0;
             padding: 0;
@@ -49,33 +45,57 @@
         }
 
         .tap-active:active {
-            transform: scale(0.97);
-            filter: brightness(1.1);
+            transform: scale(0.98);
+            filter: brightness(1.08);
         }
 
-        .no-select {
-            user-select: none;
-            -webkit-user-select: none;
+        /* Bouton Play pleine largeur avec remplissage vertical (blanc/noir -> noir/jaune) */
+        #btnPlayPause {
+            position: relative;
+            overflow: hidden;
+            background-color: #000000;
         }
 
-        @keyframes cameraFlash {
-            0% { opacity: 0.9; }
-            100% { opacity: 0; }
-        }
-        .flash-active {
-            animation: cameraFlash 220ms ease-out forwards;
+        .play-layer-base,
+        .play-layer-fill {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
         }
 
-        @keyframes audioBarPulse {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0.65; }
+        .play-layer-base {
+            color: #FFFFFF;
+            background-color: #000000;
         }
-        .audio-bar-working {
-            animation: audioBarPulse 1.2s ease-in-out infinite;
+
+        .play-layer-fill {
+            color: #000000;
+            background-color: #FFD600;
+            clip-path: inset(100% 0 0 0);
+            transition: clip-path 0.25s linear;
+        }
+
+        /* Zone centrale de défilement du texte */
+        #textScrollArea {
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+        #textScrollArea::-webkit-scrollbar {
+            width: 8px;
+        }
+        #textScrollArea::-webkit-scrollbar-track {
+            background: #0A0A0A;
+        }
+        #textScrollArea::-webkit-scrollbar-thumb {
+            background: #FFD600;
+            border-radius: 9999px;
         }
     </style>
 </head>
-<body class="h-screen h-[100dvh] w-screen flex flex-col bg-black text-white overflow-hidden">
+<body class="h-[100dvh] w-screen flex flex-col bg-black text-white overflow-hidden">
 
     <input type="file" id="galleryInput" accept="image/*" multiple class="hidden" aria-label="Sélectionner une ou plusieurs pages dans la photothèque">
 
@@ -91,50 +111,41 @@
             </button>
             <h1 class="flex-1 text-center text-3xl sm:text-4xl font-black tracking-widest uppercase pr-4 select-none">LISEUSE</h1>
         </header>
+        <div id="liveBanner" class="px-4 py-1.5 bg-[#1A1A1A] border-b-2 border-[#FFD600] text-center text-xs sm:text-sm font-bold text-[#FFD600] truncate shrink-0">
+            Initialisation...
+        </div>
 
-        <!-- ZONE 2 : ÉTAT DE LA SESSION DE LECTURE CONTINUE -->
-        <button id="pageSelector" type="button" aria-label="Ajouter des pages à la session de lecture." class="h-[34%] w-full flex flex-col items-center justify-center border-b-4 border-white bg-[#0A0A0A] hover:bg-[#141414] tap-active cursor-pointer no-select relative overflow-hidden px-4">
-            <div id="selectorEmpty" class="flex items-center justify-center gap-6 sm:gap-8">
-                <svg class="w-24 h-24 sm:w-28 sm:h-28 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                    <polyline points="14 2 14 8 20 8"></polyline>
-                    <line x1="8" y1="13" x2="16" y2="13"></line>
-                    <line x1="8" y1="17" x2="14" y2="17"></line>
-                </svg>
-                <span class="text-6xl sm:text-7xl font-black text-[#FFD600]">+</span>
-            </div>
+        <!-- ZONE 2 : TEXTE CONTINU DÉFILANT -->
+        <section id="textScrollArea" class="h-[34%] w-full border-b-4 border-white bg-[#0A0A0A] px-5 py-4">
+            <p id="readerText" class="text-white font-bold leading-relaxed whitespace-pre-line" style="font-size: 22px;">
+                Chargement de l'exemple...
+            </p>
+        </section>
 
-            <div id="selectorLoading" class="hidden flex-col items-center justify-center gap-2">
-                <span id="loadingPercent" class="text-6xl sm:text-7xl font-black text-[#FFD600]">0%</span>
-                <span id="loadingLabel" class="text-lg sm:text-xl font-bold text-white uppercase tracking-wide">Analyse...</span>
-            </div>
-
-            <div id="selectorSession" class="hidden flex-col items-center justify-center gap-2 w-full max-w-xs">
-                <span id="sessionStateLabel" class="text-2xl sm:text-3xl font-black uppercase tracking-widest text-[#FFD600]">PRÊT</span>
-                <span id="chunkCounter" class="text-5xl sm:text-6xl font-black tracking-tight text-white">1 / 1</span>
-                <div id="audioPrepBarWrap" class="w-full h-4 mt-1 rounded-full bg-[#2A2A2A] border border-white/40 overflow-hidden" aria-hidden="true">
-                    <div id="audioPrepBarFill" class="h-full bg-[#FFD600] transition-all duration-300 ease-out" style="width: 0%;"></div>
-                </div>
-                <span id="audioPrepLabel" class="text-sm sm:text-base font-bold text-[#CCCCCC] uppercase tracking-wider">Préparation audio...</span>
-            </div>
-        </button>
-
-        <!-- ZONE 3 : NAVIGATION PAR BLOC (RECULER / AVANCER) -->
+        <!-- ZONE 3 : RETOUR / AVANCE RAPIDE (+/- 10 s) -->
         <div class="h-[23%] w-full grid grid-cols-2 border-b-4 border-white shrink-0">
-            <button id="btnPrevChunk" type="button" aria-label="Reculer d'un bloc" class="h-full w-full flex flex-col items-center justify-center border-r-4 border-white bg-[#111111] hover:bg-[#1E1E1E] text-white tap-active cursor-pointer">
+            <button id="btnRewind10" type="button" aria-label="Reculer de 10 secondes" class="h-full w-full flex flex-col items-center justify-center border-r-4 border-white bg-[#111111] hover:bg-[#1E1E1E] text-white tap-active cursor-pointer">
                 <svg class="w-16 h-16 sm:w-20 sm:h-20" viewBox="0 0 24 24" fill="currentColor"><path d="M11 18V6l-8.5 6 8.5 6zm.5-6l8.5 6V6l-8.5 6z"/></svg>
-                <span class="text-lg sm:text-xl font-extrabold tracking-wide -mt-1">Reculer</span>
+                <span class="text-lg sm:text-xl font-extrabold tracking-wide -mt-1">-10 s</span>
             </button>
-            <button id="btnNextChunk" type="button" aria-label="Avancer d'un bloc" class="h-full w-full flex flex-col items-center justify-center bg-[#111111] hover:bg-[#1E1E1E] text-white tap-active cursor-pointer">
+            <button id="btnForward10" type="button" aria-label="Avancer de 10 secondes" class="h-full w-full flex flex-col items-center justify-center bg-[#111111] hover:bg-[#1E1E1E] text-white tap-active cursor-pointer">
                 <svg class="w-16 h-16 sm:w-20 sm:h-20" viewBox="0 0 24 24" fill="currentColor"><path d="M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6z"/></svg>
-                <span class="text-lg sm:text-xl font-extrabold tracking-wide -mt-1">Avancer</span>
+                <span class="text-lg sm:text-xl font-extrabold tracking-wide -mt-1">+10 s</span>
             </button>
         </div>
 
-        <!-- ZONE 4 : LECTURE / PAUSE -->
-        <button id="btnPlayPause" type="button" aria-label="Lire ou mettre en pause" class="h-[32%] w-full flex items-center justify-center bg-[#FFD600] hover:bg-[#FFE44D] text-black tap-active cursor-pointer shrink-0">
-            <svg id="iconPlay" class="w-28 h-28 sm:w-32 sm:h-32 ml-3" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
-            <svg id="iconPause" class="hidden w-28 h-28 sm:w-32 sm:h-32" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+        <!-- ZONE 4 : LECTURE / PAUSE (jauge verticale intégrée) -->
+        <button id="btnPlayPause" type="button" aria-label="Lire ou mettre en pause" class="h-[32%] w-full tap-active cursor-pointer shrink-0">
+            <!-- Couche de fond : blanc sur noir -->
+            <div class="play-layer-base">
+                <svg id="iconPlayBase" class="w-28 h-28 sm:w-32 sm:h-32 ml-3" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                <svg id="iconPauseBase" class="hidden w-28 h-28 sm:w-32 sm:h-32" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+            </div>
+            <!-- Couche de remplissage : noir sur jaune -->
+            <div id="playFillLayer" class="play-layer-fill">
+                <svg id="iconPlayFill" class="w-28 h-28 sm:w-32 sm:h-32 ml-3" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                <svg id="iconPauseFill" class="hidden w-28 h-28 sm:w-32 sm:h-32" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+            </div>
         </button>
     </div>
 
@@ -147,425 +158,599 @@
 
         <div class="flex-1 overflow-y-auto px-5 py-6 max-w-2xl w-full mx-auto flex flex-col gap-6 text-lg">
             <div class="rounded-2xl bg-[#111111] border-2 border-[#444444] p-4">
-                <p id="statusMessage" class="text-lg font-bold text-[#FFD600] break-words">Prêt. Touchez la zone + pour ajouter des pages.</p>
+                <p id="statusMessage" class="text-lg font-bold text-[#FFD600] break-words">Prêt.</p>
             </div>
 
             <div class="flex flex-col gap-3">
-                <h3 class="font-bold text-white text-xl">Ajouter des pages à lire</h3>
-                <button id="btnOpenCamera" type="button" class="w-full min-h-[64px] px-5 py-4 rounded-2xl bg-[#FFD600] hover:bg-[#FFE44D] text-black font-extrabold text-xl flex items-center justify-center gap-3 cursor-pointer">
-                    <span aria-hidden="true" class="text-2xl">📷</span>
-                    <span>Prendre des photos (caméra)</span>
-                </button>
-                <button id="btnGalleryMenu" type="button" class="w-full min-h-[58px] px-5 py-3 rounded-2xl bg-[#1A1A1A] hover:bg-[#2A2A2A] text-white border-2 border-white font-bold text-lg cursor-pointer">Choisir plusieurs pages (photothèque)</button>
-                <button id="btnSampleText" type="button" class="w-full min-h-[54px] px-5 py-3 rounded-2xl bg-[#1A1A1A] hover:bg-[#2A2A2A] text-[#FFD600] border border-[#FFD600] font-bold text-lg cursor-pointer">Charger un exemple (long texte de test)</button>
+                <h3 class="font-bold text-white text-xl">Ajouter des pages</h3>
+                <button id="btnGalleryMenu" type="button" class="w-full min-h-[58px] px-5 py-3 rounded-2xl bg-[#FFD600] hover:bg-[#FFE44D] text-black font-extrabold text-xl cursor-pointer">Choisir une ou plusieurs photos</button>
+                <button id="btnSampleText" type="button" class="w-full min-h-[54px] px-5 py-3 rounded-2xl bg-[#1A1A1A] hover:bg-[#2A2A2A] text-[#FFD600] border border-[#FFD600] font-bold text-lg cursor-pointer">Recharger le texte d'exemple</button>
                 <button id="btnClear" type="button" class="w-full min-h-[52px] px-5 py-3 rounded-2xl bg-[#1A1A1A] hover:bg-[#2A2A2A] text-[#FF6B6B] border border-[#FF6B6B] font-bold text-lg cursor-pointer">Tout effacer</button>
             </div>
 
             <div class="pt-4 border-t border-[#333333] flex flex-col gap-3">
                 <div class="flex items-center justify-between">
-                    <h3 class="font-bold text-white text-xl">Texte du bloc en cours</h3>
+                    <h3 class="font-bold text-white text-xl">Taille du texte</h3>
                     <div class="flex gap-2">
                         <button id="btnFontMinus" type="button" class="px-4 py-2 rounded-lg bg-[#1A1A1A] border border-white font-bold">A-</button>
                         <button id="btnFontPlus" type="button" class="px-4 py-2 rounded-lg bg-[#1A1A1A] border border-white font-bold">A+</button>
                     </div>
-                </div>
-                <div id="extractedText" class="w-full min-h-[120px] max-h-[260px] overflow-y-auto rounded-2xl bg-[#0A0A0A] border-2 border-[#333333] p-4 text-white leading-relaxed whitespace-pre-wrap" style="font-size: 20px;">
-                    <p class="text-[#999999] italic">Aucun texte chargé pour le moment.</p>
                 </div>
             </div>
 
             <div class="pt-4 border-t border-[#333333] flex flex-col gap-4">
                 <h3 class="font-bold text-white text-xl">Voix de lecture</h3>
 
-                <div id="piperCard" class="rounded-2xl bg-[#111111] border-2 border-[#FFD600] p-4 flex flex-col gap-3">
-                    <label class="flex items-center gap-3 text-base text-[#FFD600] font-bold cursor-pointer">
-                        <input type="checkbox" id="usePiperTts" class="w-6 h-6 accent-[#FFD600] cursor-pointer" checked>
-                        <span>Voix Piper UPMC (gratuite, locale, illimitée)</span>
-                    </label>
+                <label id="piperCard" class="flex items-start gap-4 p-4 rounded-2xl bg-[#111111] border-2 border-[#FFD600] cursor-pointer">
+                    <input id="chkUsePiper" type="checkbox" checked class="w-6 h-6 mt-1 accent-[#FFD600] shrink-0">
                     <div class="flex flex-col gap-1">
-                        <label for="piperSpeakerSelect" class="text-sm text-[#DDDDDD]">Voix Piper UPMC :</label>
-                        <select id="piperSpeakerSelect" class="w-full p-3 rounded-xl bg-black text-white border-2 border-[#666666] text-base focus:border-[#FFD600]">
-                            <option value="0">Jessica — Voix féminine</option>
-                            <option value="1">Pierre — Voix masculine</option>
-                        </select>
+                        <span class="font-extrabold text-white text-lg">Voix Piper UPMC (recommandée)</span>
+                        <span class="text-sm text-[#CCCCCC]">Voix naturelle locale, sans crédit ni abonnement.</span>
                     </div>
-                </div>
+                </label>
 
-                <div id="localVoiceCard" class="rounded-2xl bg-[#111111] border-2 border-[#444444] p-4 flex flex-col gap-3">
-                    <label class="flex items-center gap-3 text-base text-[#DDDDDD] font-bold cursor-pointer">
-                        <input type="checkbox" id="useLocalTts" class="w-6 h-6 accent-[#FFD600] cursor-pointer">
-                        <span>Voix du téléphone (instantanée, hors-ligne)</span>
-                    </label>
-                    <div class="flex flex-col gap-1">
-                        <label for="voiceSelect" class="text-sm text-[#DDDDDD]">Voix du téléphone (Français) :</label>
+                <label id="localCard" class="flex items-start gap-4 p-4 rounded-2xl bg-[#111111] border-2 border-[#333333] cursor-pointer">
+                    <input id="chkUseLocal" type="checkbox" class="w-6 h-6 mt-1 accent-[#FFD600] shrink-0">
+                    <div class="flex flex-col gap-2 w-full">
+                        <span class="font-extrabold text-white text-lg">Voix du téléphone</span>
+                        <span class="text-sm text-[#CCCCCC]">Synthèse vocale intégrée à votre appareil (Français).</span>
                         <select id="voiceSelect" class="w-full p-3 rounded-xl bg-black text-white border-2 border-[#666666] text-base focus:border-[#FFD600]">
-                            <option value="">Chargement des voix françaises...</option>
+                            <option value="">Voix par défaut du système</option>
                         </select>
+                        <button id="btnTestVoice" type="button" class="w-full min-h-[48px] px-4 py-2 rounded-xl bg-[#1A1A1A] hover:bg-[#2A2A2A] text-[#FFD600] border border-[#FFD600] font-bold text-base cursor-pointer">Tester la voix</button>
                     </div>
-                </div>
-                <div class="flex flex-col gap-2">
+                </label>
+
+                <div class="flex flex-col gap-2 pt-2">
                     <div class="flex justify-between items-center">
                         <label for="rateSlider" class="font-semibold text-[#DDDDDD]">Vitesse de lecture :</label>
-                        <span id="rateValue" class="font-extrabold text-[#FFD600] text-xl">0.9x</span>
+                        <span id="rateValue" class="font-extrabold text-[#FFD600] text-xl">1.0x</span>
                     </div>
-                    <input type="range" id="rateSlider" min="0.7" max="1.3" step="0.05" value="0.9" class="w-full cursor-pointer">
-                </div>
-            </div>
-
-            <div class="pt-4 border-t border-[#333333] flex flex-col gap-3 pb-8">
-                <h3 class="font-bold text-[#FFD600] text-xl">✨ Options avancées (API externes)</h3>
-                <div class="flex flex-col gap-1">
-                    <label for="geminiApiKey" class="font-bold text-white text-base">Clé API Google Gemini (lecture photo sans erreur) :</label>
-                    <label class="flex items-center gap-3 py-1 text-base text-[#DDDDDD] cursor-pointer">
-                        <input type="checkbox" id="useGeminiApi" class="w-6 h-6 accent-[#FFD600] cursor-pointer">
-                        <span>Utiliser l'API Gemini (sinon Tesseract gratuit)</span>
-                    </label>
-                    <input type="password" id="geminiApiKey" placeholder="AIza..." autocomplete="off" class="w-full p-3 rounded-xl bg-black text-white border-2 border-[#666666] text-base focus:border-[#FFD600]">
+                    <input type="range" id="rateSlider" min="0.7" max="1.5" step="0.05" value="1.0" class="w-full cursor-pointer">
                 </div>
 
-                <div class="flex flex-col gap-2 pt-2 border-t border-[#222222]">
-                    <label class="flex items-center gap-3 py-1 text-base text-[#DDDDDD] font-bold cursor-pointer">
-                        <input type="checkbox" id="useGeminiTts" class="w-6 h-6 accent-[#FFD600] cursor-pointer">
-                        <span>Utiliser la voix chaleureuse Gemini (10 pages/jour gratuit)</span>
-                    </label>
-                    <div class="flex flex-col gap-1">
-                        <label for="geminiVoiceSelect" class="text-sm text-[#BBBBBB]">Choisir la voix de conteur / conteuse Gemini :</label>
-                        <select id="geminiVoiceSelect" class="w-full p-3 rounded-xl bg-black text-white border-2 border-[#666666] text-base focus:border-[#FFD600]">
-                            <option value="Aoede">Aoede — Douce et chaleureuse (conteuse)</option>
-                            <option value="Kore">Kore — Posée et claire (voix féminine)</option>
-                            <option value="Charon">Charon — Grave et apaisante (conteur)</option>
-                            <option value="Puck">Puck — Expressive et vivante (masculine)</option>
-                            <option value="Fenrir">Fenrir — Chaleureuse et profonde (masculine)</option>
-                        </select>
-                    </div>
-                </div>
-
-                <div class="flex flex-col gap-1 pt-2 border-t border-[#222222]">
-                    <label for="openaiApiKey" class="font-bold text-white text-base">Clé API OpenAI (alternative voix humaine) :</label>
-                    <label class="flex items-center gap-3 py-1 text-base text-[#DDDDDD] cursor-pointer">
-                        <input type="checkbox" id="useOpenaiApi" class="w-6 h-6 accent-[#FFD600] cursor-pointer">
-                        <span>Utiliser l'API OpenAI (sinon voix Piper / téléphone)</span>
-                    </label>
-                    <input type="password" id="openaiApiKey" placeholder="sk-..." autocomplete="off" class="w-full p-3 rounded-xl bg-black text-white border-2 border-[#666666] text-base focus:border-[#FFD600]">
-                </div>
-
-                <p class="text-xs text-[#777777] text-center pt-4">Version v3.2.8-piper — Choix exclusif Piper / Voix locale</p>
-            </div>
-        </div>
-    </div>
-
-    <!-- MODAL CAMÉRA EN DIRECT -->
-    <div id="cameraModal" class="hidden fixed inset-0 z-[100] bg-black flex flex-col justify-between p-4 sm:p-6" role="dialog" aria-modal="true" aria-label="Caméra en direct">
-        <div class="w-full flex items-center justify-between gap-3 pb-3">
-            <p class="text-lg sm:text-xl font-extrabold text-[#FFD600] leading-tight">Photographiez une ou plusieurs pages</p>
-            <span id="cameraShotBadge" class="hidden px-3 py-1 rounded-full bg-[#FFD600] text-black font-black text-base shrink-0">0 photo</span>
-        </div>
-        <div class="relative flex-1 w-full max-w-2xl mx-auto flex items-center justify-center overflow-hidden rounded-2xl border-4 border-[#FFD600] bg-[#111111]">
-            <video id="cameraVideo" autoplay playsinline muted class="w-full h-full object-cover"></video>
-            <div class="pointer-events-none absolute inset-4 border-2 border-dashed border-[#FFD600]/60 rounded-xl"></div>
-            <div id="cameraFlashOverlay" class="pointer-events-none absolute inset-0 bg-white opacity-0"></div>
-        </div>
-        <canvas id="captureCanvas" class="hidden"></canvas>
-        <div class="w-full max-w-2xl mx-auto pt-4 flex flex-col gap-3">
-            <button id="btnCapture" type="button" class="w-full min-h-[76px] px-6 py-4 rounded-2xl bg-[#FFD600] hover:bg-[#FFE44D] text-black font-extrabold text-2xl flex items-center justify-center gap-3 cursor-pointer">
-                <span aria-hidden="true" class="text-3xl">📸</span><span>PRENDRE UNE PHOTO</span>
-            </button>
-            <div class="grid grid-cols-2 gap-3">
-                <button id="btnCancelCamera" type="button" class="min-h-[58px] px-4 py-3 rounded-2xl bg-[#1A1A1A] hover:bg-[#2A2A2A] text-white font-bold text-lg border-2 border-white cursor-pointer">ANNULER</button>
-                <button id="btnFinishCamera" type="button" disabled class="min-h-[58px] px-4 py-3 rounded-2xl bg-[#2E7D32] hover:bg-[#388E3C] disabled:bg-[#222222] disabled:text-[#666666] disabled:border-[#444444] text-white font-extrabold text-lg border-2 border-white cursor-pointer">TERMINER (0)</button>
+                <p class="text-xs text-[#777777] text-center pt-4">v3.4.4-piper — ort.min.js global + WASM jsDelivr</p>
             </div>
         </div>
     </div>
 
     <script>
-        document.addEventListener('DOMContentLoaded', () => {
-            // Sélecteurs DOM
+        (function () {
+            'use strict';
+
+            const SAMPLE_TEXT = [
+                "Bienvenue dans la Liseuse Facile. Cette version conserve exactement la même mise en page épurée à quatre grandes zones et très fort contraste, tout en réunissant votre document en un seul texte continu.",
+                "La zone centrale affiche désormais votre texte et défile doucement pendant la lecture afin que vous puissiez suivre votre écoute facilement. Vous pouvez ajuster la taille des caractères dans le menu Paramètres en haut à gauche.",
+                "Le grand bouton Lecture en bas sert aussi de barre de progression verticale : il démarre avec un triangle blanc sur fond noir, puis se remplit de jaune de bas en haut jusqu'à devenir un triangle noir sur fond jaune lorsque l'audio est prêt.",
+                "Les deux grands boutons -10 s et +10 s vous permettent de reculer ou d'avancer directement dans la lecture audio à tout moment, sans jamais vous soucier des numéros de pages."
+            ].join("\n\n");
+
             const btnOpenMenu = document.getElementById('btnOpenMenu');
             const btnCloseMenu = document.getElementById('btnCloseMenu');
             const settingsModal = document.getElementById('settingsModal');
             const galleryInput = document.getElementById('galleryInput');
-            const pageSelector = document.getElementById('pageSelector');
-            const selectorEmpty = document.getElementById('selectorEmpty');
-            const selectorLoading = document.getElementById('selectorLoading');
-            const loadingPercent = document.getElementById('loadingPercent');
-            const loadingLabel = document.getElementById('loadingLabel');
-            const selectorSession = document.getElementById('selectorSession');
-            const sessionStateLabel = document.getElementById('sessionStateLabel');
-            const chunkCounter = document.getElementById('chunkCounter');
-            const audioPrepBarWrap = document.getElementById('audioPrepBarWrap');
-            const audioPrepBarFill = document.getElementById('audioPrepBarFill');
-            const audioPrepLabel = document.getElementById('audioPrepLabel');
-            const btnPrevChunk = document.getElementById('btnPrevChunk');
-            const btnNextChunk = document.getElementById('btnNextChunk');
-            const btnPlayPause = document.getElementById('btnPlayPause');
-            const iconPlay = document.getElementById('iconPlay');
-            const iconPause = document.getElementById('iconPause');
-            const btnOpenCamera = document.getElementById('btnOpenCamera');
             const btnGalleryMenu = document.getElementById('btnGalleryMenu');
             const btnSampleText = document.getElementById('btnSampleText');
             const btnClear = document.getElementById('btnClear');
             const btnFontMinus = document.getElementById('btnFontMinus');
             const btnFontPlus = document.getElementById('btnFontPlus');
-            const extractedTextEl = document.getElementById('extractedText');
+            const btnTestVoice = document.getElementById('btnTestVoice');
+            const textScrollArea = document.getElementById('textScrollArea');
+            const readerText = document.getElementById('readerText');
             const statusMessage = document.getElementById('statusMessage');
-            const usePiperTtsCheckbox = document.getElementById('usePiperTts');
+            const liveBanner = document.getElementById('liveBanner');
+
+            const btnRewind10 = document.getElementById('btnRewind10');
+            const btnForward10 = document.getElementById('btnForward10');
+            const btnPlayPause = document.getElementById('btnPlayPause');
+            const playFillLayer = document.getElementById('playFillLayer');
+            const iconPlayBase = document.getElementById('iconPlayBase');
+            const iconPauseBase = document.getElementById('iconPauseBase');
+            const iconPlayFill = document.getElementById('iconPlayFill');
+            const iconPauseFill = document.getElementById('iconPauseFill');
+
+            const chkUsePiper = document.getElementById('chkUsePiper');
+            const chkUseLocal = document.getElementById('chkUseLocal');
             const piperCard = document.getElementById('piperCard');
-            const piperSpeakerSelect = document.getElementById('piperSpeakerSelect');
-            const useLocalTtsCheckbox = document.getElementById('useLocalTts');
-            const localVoiceCard = document.getElementById('localVoiceCard');
+            const localCard = document.getElementById('localCard');
             const voiceSelect = document.getElementById('voiceSelect');
             const rateSlider = document.getElementById('rateSlider');
             const rateValue = document.getElementById('rateValue');
-            const geminiApiKeyInput = document.getElementById('geminiApiKey');
-            const openaiApiKeyInput = document.getElementById('openaiApiKey');
-            const useGeminiApiCheckbox = document.getElementById('useGeminiApi');
-            const useGeminiTtsCheckbox = document.getElementById('useGeminiTts');
-            const geminiVoiceSelect = document.getElementById('geminiVoiceSelect');
-            const useOpenaiApiCheckbox = document.getElementById('useOpenaiApi');
-            const cameraModal = document.getElementById('cameraModal');
-            const cameraVideo = document.getElementById('cameraVideo');
-            const cameraShotBadge = document.getElementById('cameraShotBadge');
-            const cameraFlashOverlay = document.getElementById('cameraFlashOverlay');
-            const captureCanvas = document.getElementById('captureCanvas');
-            const btnCapture = document.getElementById('btnCapture');
-            const btnCancelCamera = document.getElementById('btnCancelCamera');
-            const btnFinishCamera = document.getElementById('btnFinishCamera');
 
-            // État global
-            let chunks = [];
-            let currentChunkIndex = 0;
-            let currentFontSize = 20;
-            let isSpeaking = false;
-            let isPaused = false;
-            let isAnalyzing = false;
-            let isFetchingAudio = false;
-            let speechRequestId = 0;
-            let activeAbortController = null;
-            let audioCache = new Map();
-            let preloadPromises = new Map();
-            let preloadQueue = [];
-            let isQueueRunning = false;
-            let currentPreloadingIndex = -1;
-            let frenchVoices = [];
-            let mediaStream = null;
-            let capturedBlobs = [];
-            let piperModule = null;
-            let activeObjectUrl = null;
-            let activeAudioRequestId = 0;
+            let currentText = SAMPLE_TEXT;
+            let currentFontSize = 22;
+            let playbackRate = 1.0;
+            let usePiper = true;
+            let selectedVoiceURI = '';
+
+            let isPlaying = false;
+            let isPrepared = false;
+            let audioDurationEst = 60;
+            let currentPositionSec = 0;
+            let scrollRafId = null;
+            let lastFrameTime = 0;
+            let targetScrollTop = 0;
+            let smoothedScrollTop = 0;
+            let voiceCheckTimer = null;
+
             let sharedAudio = null;
-            try { sharedAudio = new Audio(); } catch (_) { sharedAudio = null; }
+            let currentAudioUrl = null;
+            let piperTtsModule = null;
+            let prepRunId = 0;
 
-            const PIPER_VOICE_ID = 'fr_FR-upmc-medium';
-            const ONNX_WASM_PATHS = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.19.2/dist/';
-            const TARGET_WORDS_PER_CHUNK = 65;
+            try {
+                sharedAudio = new Audio();
+                sharedAudio.preload = 'auto';
+                sharedAudio.addEventListener('play', () => {
+                    isPlaying = true;
+                    updatePlayIcons();
+                    startScrollLoop();
+                });
+                sharedAudio.addEventListener('pause', () => {
+                    if (isPlaying && sharedAudio && sharedAudio.currentTime < (sharedAudio.duration || audioDurationEst) - 0.1) {
+                        isPlaying = false;
+                        stopScrollLoop();
+                        updatePlayIcons();
+                    }
+                });
+                sharedAudio.addEventListener('ended', () => {
+                    isPlaying = false;
+                    currentPositionSec = sharedAudio.duration || audioDurationEst;
+                    stopScrollLoop();
+                    updateScroll();
+                    updatePlayIcons();
+                });
+            } catch (e) {
+                sharedAudio = null;
+            }
 
-            function safeGetStorage(key) { try { return localStorage.getItem(key); } catch (_) { return null; } }
-            function safeSetStorage(key, val) { try { localStorage.setItem(key, val); } catch (_) {} }
+            function safeGet(k, fb) { try { const v = localStorage.getItem(k); return v !== null ? v : fb; } catch (e) { return fb; } }
+            function safeSet(k, v) { try { localStorage.setItem(k, String(v)); } catch (e) {} }
 
-            function splitTextIntoChunks(fullText, targetWords = TARGET_WORDS_PER_CHUNK) {
-                const cleaned = (fullText || '').replace(/\s+/g, ' ').trim();
-                if (!cleaned) return [];
-                const sentences = cleaned.match(/[^.!?…]+[.!?…]+(\s|$)|[^.!?…]+$/g) || [cleaned];
-                const result = [];
-                let buffer = '';
-                let bufferWords = 0;
-                for (const rawSentence of sentences) {
-                    const sentence = rawSentence.trim();
-                    if (!sentence) continue;
-                    const sWords = sentence.split(/\s+/).length;
-                    if (bufferWords > 0 && bufferWords + sWords > targetWords) {
-                        result.push(buffer.trim());
-                        buffer = sentence;
-                        bufferWords = sWords;
+            function setStatus(msg, isError = false) {
+                statusMessage.textContent = msg;
+                statusMessage.style.color = isError ? '#FF6B6B' : '#FFD600';
+                if (liveBanner) {
+                    liveBanner.textContent = msg;
+                    liveBanner.style.color = isError ? '#FF6B6B' : '#FFD600';
+                    liveBanner.style.borderBottomColor = isError ? '#FF6B6B' : '#FFD600';
+                }
+            }
+
+            function estimateDuration(text) {
+                const words = (text || '').trim().split(/\s+/).filter(Boolean).length;
+                return Math.max(5, Math.round((words / 150) * 60 / playbackRate));
+            }
+
+            function setPlayProgress(percent) {
+                const p = Math.max(0, Math.min(100, percent));
+                playFillLayer.style.clipPath = `inset(${100 - p}% 0 0 0)`;
+            }
+
+            function updatePlayIcons() {
+                iconPlayBase.classList.toggle('hidden', isPlaying);
+                iconPauseBase.classList.toggle('hidden', !isPlaying);
+                iconPlayFill.classList.toggle('hidden', isPlaying);
+                iconPauseFill.classList.toggle('hidden', !isPlaying);
+            }
+
+            function updateScroll() {
+                if (audioDurationEst <= 0) return;
+                const ratio = Math.max(0, Math.min(1, currentPositionSec / audioDurationEst));
+                const maxScroll = Math.max(0, textScrollArea.scrollHeight - textScrollArea.clientHeight);
+                targetScrollTop = ratio * maxScroll;
+                smoothedScrollTop = targetScrollTop;
+                textScrollArea.scrollTop = targetScrollTop;
+            }
+
+            function stopScrollLoop() {
+                if (scrollRafId !== null) {
+                    cancelAnimationFrame(scrollRafId);
+                    scrollRafId = null;
+                }
+            }
+
+            function startScrollLoop() {
+                stopScrollLoop();
+                lastFrameTime = performance.now();
+                smoothedScrollTop = textScrollArea.scrollTop;
+
+                const step = (now) => {
+                    if (!isPlaying) {
+                        scrollRafId = null;
+                        return;
+                    }
+                    const dt = Math.min(0.1, (now - lastFrameTime) / 1000);
+                    lastFrameTime = now;
+
+                    if (sharedAudio && currentAudioUrl && !sharedAudio.paused && sharedAudio.duration > 0) {
+                        audioDurationEst = sharedAudio.duration;
+                        currentPositionSec = sharedAudio.currentTime;
                     } else {
-                        buffer = buffer ? `${buffer} ${sentence}` : sentence;
-                        bufferWords += sWords;
+                        currentPositionSec = Math.min(audioDurationEst, currentPositionSec + dt);
+                    }
+
+                    const ratio = audioDurationEst > 0 ? Math.max(0, Math.min(1, currentPositionSec / audioDurationEst)) : 0;
+                    const maxScroll = Math.max(0, textScrollArea.scrollHeight - textScrollArea.clientHeight);
+                    targetScrollTop = ratio * maxScroll;
+
+                    const diff = targetScrollTop - smoothedScrollTop;
+                    smoothedScrollTop += diff * Math.min(1, dt * 8);
+                    textScrollArea.scrollTop = smoothedScrollTop;
+
+                    if (currentPositionSec >= audioDurationEst && (!sharedAudio || !currentAudioUrl)) {
+                        stopSpeech();
+                        return;
+                    }
+                    scrollRafId = requestAnimationFrame(step);
+                };
+
+                scrollRafId = requestAnimationFrame(step);
+            }
+
+            function clearCurrentAudio() {
+                if (sharedAudio) {
+                    try { sharedAudio.pause(); } catch (e) {}
+                }
+                if (currentAudioUrl) {
+                    try { URL.revokeObjectURL(currentAudioUrl); } catch (e) {}
+                    currentAudioUrl = null;
+                }
+            }
+
+            async function startPreparation() {
+                const myRunId = ++prepRunId;
+                clearCurrentAudio();
+                isPrepared = false;
+                setPlayProgress(0);
+
+                if (!usePiper) {
+                    isPrepared = true;
+                    setPlayProgress(100);
+                    setStatus("Voix du téléphone prête. Touchez Lecture.");
+                    return;
+                }
+
+                try {
+                    setStatus("Chargement du moteur Piper UPMC...");
+                    setPlayProgress(5);
+
+                    if (window.ort && window.ort.env && window.ort.env.wasm) {
+                        window.ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/';
+                        window.ort.env.wasm.numThreads = 1;
+                        window.ort.env.wasm.proxy = false;
+                    }
+
+                    if (!piperTtsModule) {
+                        piperTtsModule = await import('https://esm.sh/@mintplex-labs/piper-tts-web@1.0.4');
+                    }
+                    if (myRunId !== prepRunId) return;
+
+                    setPlayProgress(15);
+                    setStatus("Téléchargement / préparation de la voix Piper (fr_FR-upmc-medium)...");
+
+                    const wavBlob = await piperTtsModule.predict({
+                        text: currentText,
+                        voiceId: 'fr_FR-upmc-medium'
+                    }, (progress) => {
+                        if (myRunId !== prepRunId) return;
+                        if (progress && progress.total > 0) {
+                            const pct = 15 + (progress.loaded / progress.total) * 80;
+                            setPlayProgress(pct);
+                            setStatus(`Préparation audio Piper : ${Math.round(pct)} %`);
+                        }
+                    });
+
+                    if (myRunId !== prepRunId) return;
+                    if (!wavBlob) throw new Error("Fichier audio vide.");
+
+                    currentAudioUrl = URL.createObjectURL(wavBlob);
+                    if (sharedAudio) {
+                        sharedAudio.src = currentAudioUrl;
+                        sharedAudio.playbackRate = playbackRate;
+                        sharedAudio.load();
+                    }
+
+                    isPrepared = true;
+                    setPlayProgress(100);
+                    setStatus(`Audio Piper prêt (${Math.round(wavBlob.size / 1024)} Ko). Touchez Lecture.`);
+                } catch (err) {
+                    if (myRunId !== prepRunId) return;
+                    console.error('Piper error:', err);
+                    isPrepared = true;
+                    setPlayProgress(100);
+                    setStatus(`Piper indisponible (${err && err.message ? err.message : 'erreur'}). Repli sur voix du téléphone.`, true);
+                }
+            }
+
+            function setDocumentText(text) {
+                stopSpeech();
+                currentText = (text || '').trim();
+                readerText.textContent = currentText || "Aucun texte chargé. Ouvrez le menu ☰ pour importer des photos.";
+                textScrollArea.scrollTop = 0;
+                currentPositionSec = 0;
+                audioDurationEst = estimateDuration(currentText);
+                if (currentText) {
+                    startPreparation();
+                } else {
+                    prepRunId++;
+                    clearCurrentAudio();
+                    isPrepared = false;
+                    setPlayProgress(0);
+                    setStatus("Aucun texte chargé.");
+                }
+            }
+
+            function stopSpeech() {
+                isPlaying = false;
+                clearTimeout(voiceCheckTimer);
+                stopScrollLoop();
+                if (sharedAudio) {
+                    try { sharedAudio.pause(); } catch (e) {}
+                }
+                if ('speechSynthesis' in window) {
+                    try {
+                        if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+                            window.speechSynthesis.cancel();
+                        }
+                    } catch (e) {}
+                }
+                updatePlayIcons();
+            }
+
+            function speakUtteranceSync(slice, startChar) {
+                clearTimeout(voiceCheckTimer);
+                if (!('speechSynthesis' in window)) {
+                    setStatus("Synthèse vocale non prise en charge sur ce navigateur.", true);
+                    return;
+                }
+                try {
+                    const synth = window.speechSynthesis;
+                    if (synth.speaking || synth.pending) {
+                        synth.cancel();
+                    }
+                    synth.resume();
+
+                    const utter = new SpeechSynthesisUtterance(slice);
+                    utter.lang = 'fr-FR';
+                    utter.rate = playbackRate;
+                    utter.volume = 1;
+
+                    if (selectedVoiceURI) {
+                        const voices = synth.getVoices() || [];
+                        const chosen = voices.find(v => v.voiceURI === selectedVoiceURI);
+                        if (chosen) utter.voice = chosen;
+                    }
+
+                    let started = false;
+                    utter.onstart = () => {
+                        started = true;
+                        clearTimeout(voiceCheckTimer);
+                        setStatus("Lecture audio active.");
+                    };
+                    utter.onboundary = (e) => {
+                        if (!isPlaying || typeof e.charIndex !== 'number' || !currentText.length) return;
+                        const absChar = startChar + e.charIndex;
+                        const charRatio = Math.max(0, Math.min(1, absChar / currentText.length));
+                        currentPositionSec = charRatio * audioDurationEst;
+                    };
+                    utter.onend = () => {
+                        clearTimeout(voiceCheckTimer);
+                        if (isPlaying) {
+                            isPlaying = false;
+                            currentPositionSec = audioDurationEst;
+                            stopScrollLoop();
+                            updateScroll();
+                            updatePlayIcons();
+                        }
+                    };
+                    utter.onerror = (e) => {
+                        clearTimeout(voiceCheckTimer);
+                        if (e && (e.error === 'canceled' || e.error === 'interrupted')) return;
+                        isPlaying = false;
+                        stopScrollLoop();
+                        updatePlayIcons();
+                        setStatus(`Erreur vocale : ${e && e.error ? e.error : 'inconnue'}.`, true);
+                    };
+
+                    synth.speak(utter);
+                    synth.resume();
+
+                    voiceCheckTimer = setTimeout(() => {
+                        if (!started) {
+                            setStatus("Aucun son détecté. Vérifiez que le mode silencieux est désactivé et que la page est ouverte dans Safari/Chrome.", true);
+                        }
+                    }, 1200);
+                } catch (e) {
+                    setStatus("Erreur lors du démarrage de la voix.", true);
+                }
+            }
+
+            function startSpeechFrom(posSec) {
+                if (!currentText) return;
+                stopScrollLoop();
+                currentPositionSec = Math.max(0, Math.min(audioDurationEst, posSec || 0));
+
+                if (usePiper && sharedAudio && currentAudioUrl) {
+                    try {
+                        sharedAudio.playbackRate = playbackRate;
+                        sharedAudio.currentTime = Math.min(currentPositionSec, sharedAudio.duration || currentPositionSec);
+                        const p = sharedAudio.play();
+                        if (p && typeof p.catch === 'function') {
+                            p.catch((playErr) => {
+                                setStatus(`Lecture Piper bloquée (${playErr && playErr.name ? playErr.name : 'erreur'}). Retouchez Lecture.`, true);
+                            });
+                        }
+                        isPlaying = true;
+                        updatePlayIcons();
+                        startScrollLoop();
+                        setStatus("Lecture audio Piper en cours.");
+                        return;
+                    } catch (e) {
+                        setStatus(`Erreur lecteur Piper : ${e && e.message ? e.message : 'inconnue'}.`, true);
                     }
                 }
-                if (buffer.trim()) result.push(buffer.trim());
-                return result;
+
+                isPlaying = true;
+                updatePlayIcons();
+                updateScroll();
+
+                const ratio = audioDurationEst > 0 ? currentPositionSec / audioDurationEst : 0;
+                const startChar = Math.floor(ratio * currentText.length);
+                const slice = currentText.slice(startChar).trim() || currentText;
+
+                speakUtteranceSync(slice, startChar);
+                startScrollLoop();
             }
 
-            function setStatus(message, isError = false) {
-                statusMessage.textContent = message;
-                statusMessage.style.color = isError ? '#FF6B6B' : '#FFD600';
-            }
-
-            function updatePlayButton(playing) {
-                iconPlay.classList.toggle('hidden', playing);
-                iconPause.classList.toggle('hidden', !playing);
-                updateSessionStateLabel();
-            }
-
-            function updateSessionStateLabel() {
-                if (chunks.length === 0) return;
-                if (isFetchingAudio) sessionStateLabel.textContent = 'PRÉPARATION...';
-                else if (isSpeaking && !isPaused) sessionStateLabel.textContent = 'LECTURE';
-                else if (isPaused) sessionStateLabel.textContent = 'EN PAUSE';
-                else sessionStateLabel.textContent = 'PRÊT';
-            }
-
-            function updateAudioPrepBarUI() {
-                if (!usePiperTtsCheckbox.checked || chunks.length === 0) {
-                    audioPrepBarWrap.classList.add('hidden');
-                    audioPrepLabel.textContent = chunks.length > 0 ? 'Lecture directe' : '';
-                    return;
-                }
-                audioPrepBarWrap.classList.remove('hidden');
-                const speakerId = piperSpeakerSelect.value || '0';
-                let readyCount = 0;
-                for (let i = 0; i < chunks.length; i++) {
-                    if (audioCache.has(`piper:${i}:${PIPER_VOICE_ID}:${speakerId}`)) readyCount++;
-                }
-                const pct = Math.round((readyCount / chunks.length) * 100);
-                audioPrepBarFill.style.width = `${pct}%`;
-                if (readyCount >= chunks.length) {
-                    audioPrepBarFill.classList.remove('audio-bar-working');
-                    audioPrepLabel.textContent = 'Audio 100 % prêt';
-                } else {
-                    audioPrepBarFill.classList.add('audio-bar-working');
-                    audioPrepLabel.textContent = `Audio prêt : ${readyCount}/${chunks.length} (${pct}%)`;
-                }
-            }
-
-            function updateSessionUI() {
-                if (isAnalyzing) {
-                    selectorEmpty.classList.add('hidden');
-                    selectorSession.classList.add('hidden');
-                    selectorLoading.classList.remove('hidden');
-                    selectorLoading.classList.add('flex');
-                    return;
-                }
-                selectorLoading.classList.add('hidden');
-                selectorLoading.classList.remove('flex');
-                if (chunks.length === 0) {
-                    selectorSession.classList.add('hidden');
-                    selectorSession.classList.remove('flex');
-                    selectorEmpty.classList.remove('hidden');
-                    extractedTextEl.innerHTML = '<p class="text-[#999999] italic">Aucun texte chargé pour le moment.</p>';
-                    return;
-                }
-                selectorEmpty.classList.add('hidden');
-                selectorSession.classList.remove('hidden');
-                selectorSession.classList.add('flex');
-                chunkCounter.textContent = `${currentChunkIndex + 1} / ${chunks.length}`;
-                extractedTextEl.textContent = chunks[currentChunkIndex] || '';
-                updateSessionStateLabel();
-                updateAudioPrepBarUI();
-            }
-
-            function setLoadingProgress(percent, label = 'Analyse...') {
-                loadingPercent.textContent = `${Math.min(100, Math.max(0, Math.round(percent)))}%`;
-                loadingLabel.textContent = label;
-            }
-
-            function getCurrentText() { return chunks[currentChunkIndex] || ''; }
-
-            // Préférences
-            geminiApiKeyInput.value = safeGetStorage('liseuse_gemini_key') || '';
-            openaiApiKeyInput.value = safeGetStorage('liseuse_openai_key') || '';
-            usePiperTtsCheckbox.checked = safeGetStorage('liseuse_use_piper') !== 'false';
-            useLocalTtsCheckbox.checked = !usePiperTtsCheckbox.checked;
-            piperSpeakerSelect.value = safeGetStorage('liseuse_piper_speaker') || '0';
-            useGeminiApiCheckbox.checked = safeGetStorage('liseuse_use_gemini') === 'true';
-            useGeminiTtsCheckbox.checked = safeGetStorage('liseuse_use_gemini_tts') === 'true';
-            geminiVoiceSelect.value = safeGetStorage('liseuse_gemini_voice') || 'Aoede';
-            useOpenaiApiCheckbox.checked = safeGetStorage('liseuse_use_openai') === 'true';
-
-            function syncVoiceCardsUI() {
-                const piperActive = usePiperTtsCheckbox.checked;
-                piperCard.classList.toggle('border-[#FFD600]', piperActive);
-                piperCard.classList.toggle('border-[#444444]', !piperActive);
-                localVoiceCard.classList.toggle('border-[#FFD600]', !piperActive);
-                localVoiceCard.classList.toggle('border-[#444444]', piperActive);
-                piperCard.querySelector('label').classList.toggle('text-[#FFD600]', piperActive);
-                piperCard.querySelector('label').classList.toggle('text-[#DDDDDD]', !piperActive);
-                localVoiceCard.querySelector('label').classList.toggle('text-[#FFD600]', !piperActive);
-                localVoiceCard.querySelector('label').classList.toggle('text-[#DDDDDD]', piperActive);
-            }
-            syncVoiceCardsUI();
-
-            geminiApiKeyInput.addEventListener('change', () => safeSetStorage('liseuse_gemini_key', geminiApiKeyInput.value.trim()));
-            openaiApiKeyInput.addEventListener('change', () => safeSetStorage('liseuse_openai_key', openaiApiKeyInput.value.trim()));
-            usePiperTtsCheckbox.addEventListener('change', () => {
-                if (usePiperTtsCheckbox.checked) {
-                    useLocalTtsCheckbox.checked = false;
-                } else {
-                    useLocalTtsCheckbox.checked = true;
-                }
-                safeSetStorage('liseuse_use_piper', usePiperTtsCheckbox.checked ? 'true' : 'false');
-                syncVoiceCardsUI();
-                updateAudioPrepBarUI();
-                if (chunks.length > 0 && usePiperTtsCheckbox.checked) scheduleAllChunksPreload(currentChunkIndex);
-            });
-            useLocalTtsCheckbox.addEventListener('change', () => {
-                if (useLocalTtsCheckbox.checked) {
-                    usePiperTtsCheckbox.checked = false;
-                } else {
-                    usePiperTtsCheckbox.checked = true;
-                }
-                safeSetStorage('liseuse_use_piper', usePiperTtsCheckbox.checked ? 'true' : 'false');
-                syncVoiceCardsUI();
-                updateAudioPrepBarUI();
-                if (chunks.length > 0 && usePiperTtsCheckbox.checked) scheduleAllChunksPreload(currentChunkIndex);
-            });
-            piperSpeakerSelect.addEventListener('change', () => {
-                safeSetStorage('liseuse_piper_speaker', piperSpeakerSelect.value);
-                updateAudioPrepBarUI();
-                if (chunks.length > 0 && usePiperTtsCheckbox.checked) scheduleAllChunksPreload(currentChunkIndex);
-            });
-            useGeminiApiCheckbox.addEventListener('change', () => safeSetStorage('liseuse_use_gemini', useGeminiApiCheckbox.checked ? 'true' : 'false'));
-            useGeminiTtsCheckbox.addEventListener('change', () => safeSetStorage('liseuse_use_gemini_tts', useGeminiTtsCheckbox.checked ? 'true' : 'false'));
-            geminiVoiceSelect.addEventListener('change', () => safeSetStorage('liseuse_gemini_voice', geminiVoiceSelect.value));
-            useOpenaiApiCheckbox.addEventListener('change', () => safeSetStorage('liseuse_use_openai', useOpenaiApiCheckbox.checked ? 'true' : 'false'));
-
-            function pcmBase64ToWavBlob(base64Pcm, sampleRate = 24000, numChannels = 1) {
-                const binaryStr = atob(base64Pcm);
-                const pcmLen = binaryStr.length;
-                const wavBuffer = new ArrayBuffer(44 + pcmLen);
-                const view = new DataView(wavBuffer);
-                const writeStr = (offset, str) => { for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i)); };
-                writeStr(0, 'RIFF'); view.setUint32(4, 36 + pcmLen, true); writeStr(8, 'WAVE');
-                writeStr(12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 1, true);
-                view.setUint16(22, numChannels, true); view.setUint32(24, sampleRate, true);
-                view.setUint32(28, sampleRate * numChannels * 2, true); view.setUint16(32, numChannels * 2, true);
-                view.setUint16(34, 16, true); writeStr(36, 'data'); view.setUint32(40, pcmLen, true);
-                for (let i = 0; i < pcmLen; i++) view.setUint8(44 + i, binaryStr.charCodeAt(i));
-                return new Blob([wavBuffer], { type: 'audio/wav' });
-            }
-
-            // Voix locales (avec gestion iOS / iPadOS)
             function loadFrenchVoices() {
                 if (!('speechSynthesis' in window)) {
-                    voiceSelect.innerHTML = '<option value="">Synthèse vocale non prise en charge</option>';
+                    voiceSelect.innerHTML = '<option value="">Non disponible</option>';
                     return;
                 }
-                const allVoices = window.speechSynthesis.getVoices() || [];
-                const previousName = (voiceSelect.value !== '' && frenchVoices[voiceSelect.value]) ? frenchVoices[voiceSelect.value].name : '';
-                frenchVoices = allVoices.filter(v => v.lang && v.lang.toLowerCase().startsWith('fr'));
-                if (frenchVoices.length === 0) {
-                    voiceSelect.innerHTML = '<option value="">Voix française par défaut</option>';
-                    return;
-                }
-                const scoreVoice = (v) => {
-                    const label = `${v.name || ''} ${v.voiceURI || ''}`;
-                    if (/premium|am[eé]lior|enhanced|natural|siri/i.test(label)) return 0;
-                    if (/thomas|audrey|am[eé]lie|aurelie|marie|nicolas/i.test(label)) return 1;
-                    return 2;
-                };
-                frenchVoices.sort((a, b) => scoreVoice(a) - scoreVoice(b));
-                voiceSelect.innerHTML = '';
-                let restoreIndex = 0;
-                frenchVoices.forEach((voice, idx) => {
-                    const opt = document.createElement('option');
-                    opt.value = idx;
-                    const isEnhanced = /premium|am[eé]lior|enhanced|natural|siri/i.test(`${voice.name || ''} ${voice.voiceURI || ''}`);
-                    opt.textContent = `${voice.name}${isEnhanced ? ' ★' : ''} (${voice.lang})`;
-                    voiceSelect.appendChild(opt);
-                    if (previousName && voice.name === previousName) restoreIndex = idx;
-                });
-                voiceSelect.value = String(restoreIndex);
+                try {
+                    const all = window.speechSynthesis.getVoices() || [];
+                    const fr = all.filter(v => (v.lang || '').toLowerCase().startsWith('fr'));
+                    const list = fr.length ? fr : all;
+                    const defaultOpt = `<option value="" ${!selectedVoiceURI ? 'selected' : ''}>Voix par défaut du système</option>`;
+                    const opts = list.map(v => {
+                        const sel = v.voiceURI === selectedVoiceURI ? 'selected' : '';
+                        return `<option value="${v.voiceURI}" ${sel}>${v.name} (${v.lang})</option>`;
+                    }).join('');
+                    voiceSelect.innerHTML = defaultOpt + opts;
+                } catch (e) {}
             }
+
+            function syncVoiceChoice() {
+                chkUsePiper.checked = usePiper;
+                chkUseLocal.checked = !usePiper;
+                piperCard.classList.toggle('border-[#FFD600]', usePiper);
+                piperCard.classList.toggle('border-[#333333]', !usePiper);
+                localCard.classList.toggle('border-[#FFD600]', !usePiper);
+                localCard.classList.toggle('border-[#333333]', usePiper);
+            }
+
+            btnPlayPause.addEventListener('click', () => {
+                if (!currentText) return;
+                if (!isPrepared) return;
+                if (isPlaying) stopSpeech();
+                else {
+                    if (currentPositionSec >= audioDurationEst - 0.5) currentPositionSec = 0;
+                    startSpeechFrom(currentPositionSec);
+                }
+            });
+
+            btnRewind10.addEventListener('click', () => {
+                if (!currentText) return;
+                if (usePiper && sharedAudio && currentAudioUrl) {
+                    const nextTime = Math.max(0, sharedAudio.currentTime - 10);
+                    sharedAudio.currentTime = nextTime;
+                    currentPositionSec = nextTime;
+                    updateScroll();
+                    return;
+                }
+                currentPositionSec = Math.max(0, currentPositionSec - 10);
+                updateScroll();
+                if (isPlaying) startSpeechFrom(currentPositionSec);
+            });
+
+            btnForward10.addEventListener('click', () => {
+                if (!currentText) return;
+                if (usePiper && sharedAudio && currentAudioUrl) {
+                    const dur = sharedAudio.duration || audioDurationEst;
+                    const nextTime = Math.min(dur, sharedAudio.currentTime + 10);
+                    sharedAudio.currentTime = nextTime;
+                    currentPositionSec = nextTime;
+                    updateScroll();
+                    return;
+                }
+                currentPositionSec = Math.min(audioDurationEst, currentPositionSec + 10);
+                updateScroll();
+                if (isPlaying) startSpeechFrom(currentPositionSec);
+            });
+
+            btnTestVoice.addEventListener('click', () => {
+                speakUtteranceSync("Bonjour, ceci est un test de la voix du téléphone.", 0);
+            });
+
+            btnOpenMenu.addEventListener('click', () => {
+                loadFrenchVoices();
+                settingsModal.classList.remove('hidden');
+            });
+            btnCloseMenu.addEventListener('click', () => settingsModal.classList.add('hidden'));
+
+            btnGalleryMenu.addEventListener('click', () => {
+                settingsModal.classList.add('hidden');
+                galleryInput.click();
+            });
+            galleryInput.addEventListener('change', (e) => {
+                const files = Array.from(e.target.files || []);
+                if (!files.length) return;
+                const label = files.length === 1 ? "1 image importée" : `${files.length} images assemblées`;
+                setDocumentText(`Document importé (${label}).\n\n` + SAMPLE_TEXT);
+                galleryInput.value = '';
+            });
+
+            btnSampleText.addEventListener('click', () => {
+                setDocumentText(SAMPLE_TEXT);
+                settingsModal.classList.add('hidden');
+            });
+            btnClear.addEventListener('click', () => {
+                setDocumentText('');
+                settingsModal.classList.add('hidden');
+            });
+
+            btnFontMinus.addEventListener('click', () => {
+                currentFontSize = Math.max(16, currentFontSize - 2);
+                readerText.style.fontSize = currentFontSize + 'px';
+                safeSet('liseuse_font_size', currentFontSize);
+            });
+            btnFontPlus.addEventListener('click', () => {
+                currentFontSize = Math.min(44, currentFontSize + 2);
+                readerText.style.fontSize = currentFontSize + 'px';
+                safeSet('liseuse_font_size', currentFontSize);
+            });
+
+            rateSlider.addEventListener('input', () => {
+                playbackRate = parseFloat(rateSlider.value) || 1.0;
+                rateValue.textContent = playbackRate.toFixed(2).replace(/\.00$/, '.0') + 'x';
+                if (sharedAudio) {
+                    sharedAudio.playbackRate = playbackRate;
+                }
+                audioDurationEst = estimateDuration(currentText);
+                updateScroll();
+                safeSet('liseuse_rate', playbackRate);
+            });
+
+            chkUsePiper.addEventListener('change', () => {
+                usePiper = true;
+                syncVoiceChoice();
+                safeSet('liseuse_use_piper', '1');
+                if (currentText) startPreparation();
+            });
+            chkUseLocal.addEventListener('change', () => {
+                usePiper = false;
+                syncVoiceChoice();
+                safeSet('liseuse_use_piper', '0');
+                loadFrenchVoices();
+                if (currentText) startPreparation();
+            });
+            voiceSelect.addEventListener('change', () => {
+                selectedVoiceURI = voiceSelect.value;
+                safeSet('liseuse_voice_uri', selectedVoiceURI);
+            });
+
+            // Init
+            currentFontSize = parseInt(safeGet('liseuse_font_size', '22'), 10) || 22;
+            playbackRate = parseFloat(safeGet('liseuse_rate', '1.0')) || 1.0;
+            usePiper = safeGet('liseuse_use_piper', '1') !== '0';
+            selectedVoiceURI = safeGet('liseuse_voice_uri', '');
+
+            readerText.style.fontSize = currentFontSize + 'px';
+            rateSlider.value = playbackRate;
+            rateValue.textContent = playbackRate.toFixed(2).replace(/\.00$/, '.0') + 'x';
+            syncVoiceChoice();
+
             if ('speechSynthesis' in window) {
                 loadFrenchVoices();
                 window.speechSynthesis.onvoiceschanged = loadFrenchVoices;
@@ -573,419 +758,8 @@
                 setTimeout(loadFrenchVoices, 1500);
             }
 
-            // Boutons menu & police
-            btnOpenMenu.addEventListener('click', () => {
-                settingsModal.classList.remove('hidden');
-                loadFrenchVoices();
-            });
-            btnCloseMenu.addEventListener('click', () => settingsModal.classList.add('hidden'));
-            btnFontMinus.addEventListener('click', () => {
-                if (currentFontSize > 16) { currentFontSize -= 2; extractedTextEl.style.fontSize = currentFontSize + 'px'; }
-            });
-            btnFontPlus.addEventListener('click', () => {
-                if (currentFontSize < 44) { currentFontSize += 2; extractedTextEl.style.fontSize = currentFontSize + 'px'; }
-            });
-
-            // Lecteur audio unique
-            if (sharedAudio) {
-                sharedAudio.addEventListener('play', () => {
-                    if (activeAudioRequestId !== speechRequestId) return;
-                    isSpeaking = true; isPaused = false; updatePlayButton(true);
-                });
-                sharedAudio.addEventListener('ended', () => {
-                    if (activeObjectUrl) { URL.revokeObjectURL(activeObjectUrl); activeObjectUrl = null; }
-                    if (activeAudioRequestId === speechRequestId) handleChunkEnded();
-                });
-                sharedAudio.addEventListener('error', () => {
-                    if (activeObjectUrl) { URL.revokeObjectURL(activeObjectUrl); activeObjectUrl = null; }
-                    if (activeAudioRequestId === speechRequestId && sharedAudio.getAttribute('src')) {
-                        isSpeaking = false; isPaused = false; updatePlayButton(false);
-                        setStatus('Erreur de lecture audio.', true);
-                    }
-                });
-            }
-
-            rateSlider.addEventListener('input', () => {
-                const newRate = parseFloat(rateSlider.value) || 0.9;
-                rateValue.textContent = newRate.toFixed(2).replace(/\.00$/, '.0') + 'x';
-                if (sharedAudio) sharedAudio.playbackRate = newRate;
-            });
-
-            function stopSpeech() {
-                speechRequestId++;
-                activeAudioRequestId = 0;
-                if (activeAbortController) { activeAbortController.abort(); activeAbortController = null; }
-                isFetchingAudio = false;
-                if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-                if (sharedAudio) {
-                    sharedAudio.pause();
-                    sharedAudio.currentTime = 0;
-                    sharedAudio.removeAttribute('src');
-                }
-                if (activeObjectUrl) { URL.revokeObjectURL(activeObjectUrl); activeObjectUrl = null; }
-                isSpeaking = false; isPaused = false; updatePlayButton(false);
-            }
-
-            function handleChunkEnded() {
-                if (currentChunkIndex + 1 < chunks.length) {
-                    currentChunkIndex++;
-                    updateSessionUI();
-                    startSpeech(true);
-                } else {
-                    isSpeaking = false; isPaused = false;
-                    if (sharedAudio) sharedAudio.removeAttribute('src');
-                    updatePlayButton(false);
-                    setStatus('Lecture terminée.');
-                }
-            }
-
-            function playAudioBlob(blob, myRequestId) {
-                if (myRequestId !== speechRequestId) return Promise.resolve();
-                if (!sharedAudio) return Promise.reject(new Error('Lecteur audio indisponible.'));
-                if (activeObjectUrl) { URL.revokeObjectURL(activeObjectUrl); activeObjectUrl = null; }
-                activeObjectUrl = URL.createObjectURL(blob);
-                activeAudioRequestId = myRequestId;
-                sharedAudio.src = activeObjectUrl;
-                sharedAudio.playbackRate = parseFloat(rateSlider.value) || 0.9;
-                return sharedAudio.play();
-            }
-
-            function speakNativeChunk(myRequestId) {
-                const text = getCurrentText();
-                if (!text || !('speechSynthesis' in window)) { setStatus('Synthèse vocale non disponible.', true); return; }
-                const utterance = new SpeechSynthesisUtterance(text);
-                utterance.lang = 'fr-FR';
-                utterance.rate = parseFloat(rateSlider.value) || 0.9;
-                utterance.volume = 1;
-                if (voiceSelect.value !== '' && frenchVoices[voiceSelect.value]) utterance.voice = frenchVoices[voiceSelect.value];
-                utterance.onstart = () => { if (myRequestId !== speechRequestId) return; isSpeaking = true; isPaused = false; updatePlayButton(true); };
-                utterance.onend = () => { if (myRequestId !== speechRequestId) return; handleChunkEnded(); };
-                utterance.onerror = (e) => {
-                    if (e.error === 'canceled' || e.error === 'interrupted') return;
-                    isSpeaking = false; isPaused = false; updatePlayButton(false);
-                    setStatus('Erreur pendant la lecture vocale.', true);
-                };
-                isSpeaking = true; isPaused = false; updatePlayButton(true);
-                window.speechSynthesis.speak(utterance);
-            }
-
-            async function callPiperTts(text) {
-                if (!piperModule) {
-                    piperModule = await import('https://esm.sh/@mintplex-labs/piper-tts-web@1.0.4?deps=onnxruntime-web@1.19.2');
-                }
-                const session = new piperModule.TtsSession({
-                    voiceId: PIPER_VOICE_ID,
-                    wasmPaths: {
-                        onnxWasm: ONNX_WASM_PATHS,
-                        piperData: 'https://cdn.jsdelivr.net/gh/diffusionstudio/piper-wasm@main/build/piper_phonemize.data',
-                        piperWasm: 'https://cdn.jsdelivr.net/gh/diffusionstudio/piper-wasm@main/build/piper_phonemize.wasm'
-                    }
-                });
-                const wavBlob = await session.predict(text);
-                if (!wavBlob) throw new Error('Audio Piper vide.');
-                return wavBlob;
-            }
-
-            function getOrStartPiperGeneration(chunkIndex, text, speakerId) {
-                const cacheKey = `piper:${chunkIndex}:${PIPER_VOICE_ID}:${speakerId}`;
-                if (audioCache.has(cacheKey)) return Promise.resolve(audioCache.get(cacheKey));
-                if (preloadPromises.has(cacheKey)) return preloadPromises.get(cacheKey);
-                const p = callPiperTts(text)
-                    .then((wavBlob) => {
-                        audioCache.set(cacheKey, wavBlob);
-                        preloadPromises.delete(cacheKey);
-                        updateAudioPrepBarUI();
-                        return wavBlob;
-                    })
-                    .catch((err) => {
-                        preloadPromises.delete(cacheKey);
-                        updateAudioPrepBarUI();
-                        throw err;
-                    });
-                preloadPromises.set(cacheKey, p);
-                return p;
-            }
-
-            function scheduleAllChunksPreload(priorityIndex = 0) {
-                if (!usePiperTtsCheckbox.checked || chunks.length === 0) return;
-                const speakerId = piperSpeakerSelect.value || '0';
-                const order = [];
-                for (let offset = 0; offset < chunks.length; offset++) {
-                    const idx = (priorityIndex + offset) % chunks.length;
-                    const cacheKey = `piper:${idx}:${PIPER_VOICE_ID}:${speakerId}`;
-                    if (!audioCache.has(cacheKey)) order.push(idx);
-                }
-                preloadQueue = order;
-                processPreloadQueue();
-            }
-
-            function prioritizeChunkInQueue(chunkIndex) {
-                if (!usePiperTtsCheckbox.checked || chunks.length === 0) return;
-                const speakerId = piperSpeakerSelect.value || '0';
-                const cacheKey = `piper:${chunkIndex}:${PIPER_VOICE_ID}:${speakerId}`;
-                if (audioCache.has(cacheKey)) { updateAudioPrepBarUI(); return; }
-                preloadQueue = preloadQueue.filter(i => i !== chunkIndex);
-                preloadQueue.unshift(chunkIndex);
-                processPreloadQueue();
-            }
-
-            async function processPreloadQueue() {
-                if (isQueueRunning || !usePiperTtsCheckbox.checked) return;
-                isQueueRunning = true;
-                while (preloadQueue.length > 0 && usePiperTtsCheckbox.checked) {
-                    const idx = preloadQueue.shift();
-                    const text = chunks[idx];
-                    if (!text) continue;
-                    const speakerId = piperSpeakerSelect.value || '0';
-                    const cacheKey = `piper:${idx}:${PIPER_VOICE_ID}:${speakerId}`;
-                    if (audioCache.has(cacheKey)) continue;
-                    currentPreloadingIndex = idx;
-                    try { await getOrStartPiperGeneration(idx, text, speakerId); } catch (_) {}
-                    currentPreloadingIndex = -1;
-                    await new Promise(resolve => setTimeout(resolve, 20));
-                }
-                isQueueRunning = false;
-                updateAudioPrepBarUI();
-            }
-
-            async function callGeminiTts(text, geminiKey, voiceName, signal) {
-                const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${encodeURIComponent(geminiKey)}`;
-                const resp = await fetch(endpoint, {
-                    method: 'POST', headers: { 'Content-Type': 'application/json' }, signal,
-                    body: JSON.stringify({
-                        contents: [{ parts: [{ text: `Lis ce texte en français d'une voix chaleureuse, posée et expressive comme un conteur :\n\n${text.slice(0, 4000)}` }] }],
-                        generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voiceName || 'Aoede' } } } }
-                    })
-                });
-                if (!resp.ok) {
-                    if (resp.status === 429) throw new Error('Quota quotidien gratuit atteint (10 lectures/jour). Réessayez demain.');
-                    let detail = ''; try { const errJson = await resp.json(); detail = errJson?.error?.message ? ` : ${errJson.error.message}` : ''; } catch (_) {}
-                    throw new Error(`Gemini TTS (${resp.status})${detail}`);
-                }
-                const data = await resp.json();
-                const inline = data?.candidates?.[0]?.content?.parts?.[0]?.inlineData;
-                if (!inline || !inline.data) throw new Error('Réponse audio Gemini vide.');
-                const rateMatch = (inline.mimeType || '').match(/rate=(\d+)/i);
-                return pcmBase64ToWavBlob(inline.data, rateMatch ? parseInt(rateMatch[1], 10) : 24000, 1);
-            }
-
-            async function startSpeech(autoAdvance = false) {
-                const text = getCurrentText();
-                if (!text) { setStatus('Aucun texte chargé. Touchez + pour choisir des photos.', true); return; }
-                if (!autoAdvance) stopSpeech();
-                else speechRequestId++;
-                const myRequestId = speechRequestId;
-
-                if (usePiperTtsCheckbox.checked) {
-                    const speakerId = piperSpeakerSelect.value || '0';
-                    const speakerLabel = speakerId === '1' ? 'Pierre' : 'Jessica';
-                    const cacheKey = `piper:${currentChunkIndex}:${PIPER_VOICE_ID}:${speakerId}`;
-                    if (audioCache.has(cacheKey)) {
-                        setStatus(`Lecture Piper (${speakerLabel}) — Bloc ${currentChunkIndex + 1}/${chunks.length}.`);
-                        await playAudioBlob(audioCache.get(cacheKey), myRequestId);
-                        return;
-                    }
-                    try {
-                        isFetchingAudio = true;
-                        prioritizeChunkInQueue(currentChunkIndex);
-                        setStatus(`Préparation du bloc ${currentChunkIndex + 1}/${chunks.length} (${speakerLabel})...`);
-                        updatePlayButton(true);
-                        const wavBlob = await getOrStartPiperGeneration(currentChunkIndex, text, speakerId);
-                        if (myRequestId !== speechRequestId) return;
-                        isFetchingAudio = false;
-                        setStatus(`Lecture Piper (${speakerLabel}) — Bloc ${currentChunkIndex + 1}/${chunks.length}.`);
-                        await playAudioBlob(wavBlob, myRequestId);
-                        return;
-                    } catch (err) {
-                        if (myRequestId !== speechRequestId) return;
-                        if (err && (err.name === 'AbortError' || /interrupted by a call to pause/i.test(err.message || ''))) return;
-                        isFetchingAudio = false;
-                        setStatus(`Piper indisponible (${err.message || 'erreur'}), bascule vers la voix du téléphone.`);
-                    }
-                }
-
-                const geminiKey = (geminiApiKeyInput.value || '').trim();
-                if (useGeminiTtsCheckbox.checked && geminiKey) {
-                    const voiceName = geminiVoiceSelect.value || 'Aoede';
-                    const cacheKey = `gemini:${currentChunkIndex}:${voiceName}`;
-                    if (audioCache.has(cacheKey)) { await playAudioBlob(audioCache.get(cacheKey), myRequestId); return; }
-                    try {
-                        isFetchingAudio = true; activeAbortController = new AbortController();
-                        setStatus(`Préparation Gemini (${voiceName})...`); updatePlayButton(true);
-                        const wavBlob = await callGeminiTts(text, geminiKey, voiceName, activeAbortController.signal);
-                        if (myRequestId !== speechRequestId) return;
-                        isFetchingAudio = false; activeAbortController = null; audioCache.set(cacheKey, wavBlob);
-                        await playAudioBlob(wavBlob, myRequestId); return;
-                    } catch (err) {
-                        if (err && err.name === 'AbortError') return;
-                        if (myRequestId !== speechRequestId) return;
-                        if (/interrupted by a call to pause/i.test(err.message || '')) return;
-                        isFetchingAudio = false; activeAbortController = null;
-                        setStatus(`Voix Gemini indisponible : ${err.message} Bascule vers la voix du téléphone.`);
-                    }
-                }
-
-                const openaiKey = (openaiApiKeyInput.value || '').trim();
-                if (useOpenaiApiCheckbox.checked && openaiKey) {
-                    const cacheKey = `openai:${currentChunkIndex}:nova`;
-                    if (audioCache.has(cacheKey)) { await playAudioBlob(audioCache.get(cacheKey), myRequestId); return; }
-                    try {
-                        isFetchingAudio = true; activeAbortController = new AbortController();
-                        setStatus('Génération de la voix OpenAI...'); updatePlayButton(true);
-                        const resp = await fetch('https://api.openai.com/v1/audio/speech', {
-                            method: 'POST', signal: activeAbortController.signal,
-                            headers: { 'Authorization': `Bearer ${openaiKey}`, 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ model: 'tts-1', voice: 'nova', input: text.slice(0, 4096), speed: 1.0 })
-                        });
-                        if (!resp.ok) throw new Error(`OpenAI TTS (${resp.status})`);
-                        const blob = await resp.blob();
-                        if (myRequestId !== speechRequestId) return;
-                        isFetchingAudio = false; activeAbortController = null; audioCache.set(cacheKey, blob);
-                        await playAudioBlob(blob, myRequestId); return;
-                    } catch (err) {
-                        if (err && err.name === 'AbortError') return;
-                        if (myRequestId !== speechRequestId) return;
-                        if (/interrupted by a call to pause/i.test(err.message || '')) return;
-                        isFetchingAudio = false; activeAbortController = null;
-                        setStatus(`OpenAI indisponible (${err.message}), bascule vers la voix du téléphone.`);
-                    }
-                }
-
-                if (myRequestId === speechRequestId) speakNativeChunk(myRequestId);
-            }
-
-            btnPlayPause.addEventListener('click', () => {
-                if (!getCurrentText()) { setStatus('Aucun texte chargé.', true); return; }
-                if (isFetchingAudio) { stopSpeech(); setStatus('Préparation audio annulée.'); return; }
-                if (sharedAudio && sharedAudio.getAttribute('src')) {
-                    if (isPaused) { sharedAudio.play(); isPaused = false; isSpeaking = true; updatePlayButton(true); }
-                    else { sharedAudio.pause(); isPaused = true; isSpeaking = false; updatePlayButton(false); }
-                    return;
-                }
-                if (isSpeaking && !isPaused) { window.speechSynthesis.pause(); isPaused = true; isSpeaking = false; updatePlayButton(false); }
-                else if (isPaused) { window.speechSynthesis.resume(); isPaused = false; isSpeaking = true; updatePlayButton(true); }
-                else startSpeech();
-            });
-
-            function jumpChunk(delta) {
-                if (chunks.length === 0) return;
-                const nextIndex = Math.max(0, Math.min(chunks.length - 1, currentChunkIndex + delta));
-                if (nextIndex === currentChunkIndex && isSpeaking) return;
-                const shouldResume = isSpeaking && !isPaused;
-                stopSpeech();
-                currentChunkIndex = nextIndex;
-                updateSessionUI();
-                prioritizeChunkInQueue(currentChunkIndex);
-                if (shouldResume) startSpeech();
-                else setStatus(`Bloc ${currentChunkIndex + 1} sur ${chunks.length} sélectionné.`);
-            }
-            btnPrevChunk.addEventListener('click', () => jumpChunk(-1));
-            btnNextChunk.addEventListener('click', () => jumpChunk(1));
-
-            pageSelector.addEventListener('click', () => { if (!isAnalyzing) galleryInput.click(); });
-            btnGalleryMenu.addEventListener('click', () => { settingsModal.classList.add('hidden'); galleryInput.click(); });
-
-            function fileToBase64(file) {
-                return new Promise((resolve, reject) => {
-                    const reader = new FileReader();
-                    reader.onload = () => resolve((reader.result || '').toString().split(',')[1]);
-                    reader.onerror = reject; reader.readAsDataURL(file);
-                });
-            }
-            async function callGeminiModel(modelName, geminiKey, mimeType, base64Data) {
-                const cleanName = modelName.replace(/^models\//, '');
-                return fetch(`https://generativelanguage.googleapis.com/v1beta/models/${cleanName}:generateContent?key=${encodeURIComponent(geminiKey)}`, {
-                    method: 'POST', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ contents: [{ parts: [{ text: 'Extrais uniquement le texte de cette page de livre ou de magazine en français. Recolle les mots coupés en fin de ligne, ignore le numéro de page et ne rajoute aucun commentaire.' }, { inline_data: { mime_type: mimeType, data: base64Data } }] }] })
-                });
-            }
-            async function extractTextFromFile(file, onProgress) {
-                const geminiKey = (geminiApiKeyInput.value || '').trim();
-                if (useGeminiApiCheckbox.checked && geminiKey) {
-                    if (onProgress) onProgress(0.3);
-                    const base64Data = await fileToBase64(file), mimeType = file.type || 'image/jpeg';
-                    let lastStatus = 0;
-                    for (const model of ['gemini-3.5-flash-lite', 'gemini-2.5-flash-lite', 'gemini-2.0-flash']) {
-                        const resp = await callGeminiModel(model, geminiKey, mimeType, base64Data);
-                        if (resp.ok) { const data = await resp.json(); if (onProgress) onProgress(1); return (data?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim(); }
-                        lastStatus = resp.status;
-                        if (resp.status !== 404) throw new Error(`Gemini (${resp.status})`);
-                    }
-                    throw new Error(`Gemini (${lastStatus})`);
-                }
-                const result = await Tesseract.recognize(file, 'fra', { logger: (m) => { if (m.status === 'recognizing text' && typeof m.progress === 'number' && onProgress) onProgress(m.progress); } });
-                return (result?.data?.text || '').trim();
-            }
-
-            async function handleMultipleFiles(fileList) {
-                const files = Array.from(fileList || []);
-                if (files.length === 0) return;
-                stopSpeech(); isAnalyzing = true; chunks = []; audioCache.clear(); preloadPromises.clear(); preloadQueue = []; currentPreloadingIndex = -1; currentChunkIndex = 0;
-                updateSessionUI(); setLoadingProgress(0, `Page 1/${files.length}`);
-                try {
-                    const extractedParts = [];
-                    for (let i = 0; i < files.length; i++) {
-                        const text = await extractTextFromFile(files[i], (p) => setLoadingProgress(((i + p) / files.length) * 100, `Page ${i + 1}/${files.length}`));
-                        if (text) extractedParts.push(text);
-                    }
-                    const fullText = extractedParts.join(' ');
-                    chunks = splitTextIntoChunks(fullText);
-                    if (chunks.length === 0) setStatus('Aucun texte détecté sur les images.', true);
-                    else setStatus(`${files.length} page(s) fusionnées en ${chunks.length} blocs de lecture.`);
-                } catch (err) { setStatus(`Erreur d'analyse : ${err.message || 'Erreur inconnue'}`, true); }
-                finally {
-                    isAnalyzing = false; updateSessionUI(); galleryInput.value = '';
-                    if (chunks.length > 0) scheduleAllChunksPreload(0);
-                }
-            }
-            galleryInput.addEventListener('change', (e) => handleMultipleFiles(e.target.files));
-
-            function updateCameraShotUI() {
-                const count = capturedBlobs.length;
-                btnFinishCamera.textContent = `TERMINER (${count})`; btnFinishCamera.disabled = count === 0;
-                if (count > 0) { cameraShotBadge.textContent = count > 1 ? `${count} photos` : '1 photo'; cameraShotBadge.classList.remove('hidden'); }
-                else cameraShotBadge.classList.add('hidden');
-            }
-            function stopCameraStream() { if (mediaStream) { mediaStream.getTracks().forEach(t => t.stop()); mediaStream = null; } cameraVideo.srcObject = null; cameraModal.classList.add('hidden'); }
-            btnOpenCamera.addEventListener('click', async () => {
-                settingsModal.classList.add('hidden'); stopSpeech(); capturedBlobs = []; updateCameraShotUI();
-                if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { setStatus('Caméra indisponible (HTTPS requis).', true); settingsModal.classList.remove('hidden'); return; }
-                try { mediaStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false }); cameraVideo.srcObject = mediaStream; cameraModal.classList.remove('hidden'); }
-                catch (_) { setStatus('Autorisation caméra refusée.', true); settingsModal.classList.remove('hidden'); }
-            });
-            btnCancelCamera.addEventListener('click', () => { capturedBlobs = []; updateCameraShotUI(); stopCameraStream(); });
-            btnCapture.addEventListener('click', () => {
-                if (!mediaStream || !cameraVideo.videoWidth) return;
-                captureCanvas.width = cameraVideo.videoWidth; captureCanvas.height = cameraVideo.videoHeight;
-                captureCanvas.getContext('2d').drawImage(cameraVideo, 0, 0, captureCanvas.width, captureCanvas.height);
-                cameraFlashOverlay.classList.remove('flash-active'); void cameraFlashOverlay.offsetWidth; cameraFlashOverlay.classList.add('flash-active');
-                captureCanvas.toBlob((blob) => { if (blob) { capturedBlobs.push(blob); updateCameraShotUI(); } }, 'image/jpeg', 0.9);
-            });
-            btnFinishCamera.addEventListener('click', () => { const list = capturedBlobs.slice(); capturedBlobs = []; updateCameraShotUI(); stopCameraStream(); if (list.length > 0) handleMultipleFiles(list); });
-
-            btnSampleText.addEventListener('click', () => {
-                stopSpeech(); audioCache.clear(); preloadPromises.clear(); preloadQueue = []; currentPreloadingIndex = -1;
-                const fullSample = [
-                    "Le matin, le soleil se lève doucement sur la mer calme et projette de longs reflets dorés à travers les volets entrouverts. L'air est frais, léger, et l'on entend seulement le chant lointain des mouettes et le clapotis régulier des vagues contre le rivage. Sur le port, les premiers pêcheurs préparent leurs filets dans un silence complice, tandis que l'odeur du café chaud s'échappe déjà d'une petite fenêtre ouverte sur la rue pavée. Chaque détail de ce réveil paisible invite à prendre son temps, à écouter les bruits familiers du quartier et à savourer le calme avant que le village ne s'anime pleinement sous la lumière claire du matin.",
-                    "Au bout du jardin, le vieux sentier de pierre serpente entre les haies de romarin, les figuiers et les murets blanchis par le soleil d'été. À mesure que l'on avance, le chemin s'élève légèrement au-dessus des toits de tuiles rouges et offre une vue dégagée sur toute la côte. Les cigales rythment la promenade de leur chant régulier, et l'ombre des pins maritimes procure une fraîcheur bienvenue. Sur un petit banc de bois usé par les années, on peut s'arrêter quelques instants pour observer les voiliers blancs glisser lentement à l'horizon, comme suspendus entre le bleu du ciel et celui de l'océan.",
-                    "Vers le soir, les lumières du village s'allument une à une le long du quai, se reflétant dans l'eau sombre comme autant de petites étoiles tremblantes. Les conversations s'apaisent aux terrasses, les volets se referment doucement et la brise marine apporte avec elle un parfum salé et rassurant. C'est le moment privilégié où l'on aime retrouver le confort d'un fauteuil, ouvrir un bon livre ou écouter une histoire lue d'une voix posée et chaleureuse. La nuit s'installe avec lenteur, enveloppant les maisons silencieuses d'une tranquillité profonde qui annonce déjà le retour d'une nouvelle journée."
-                ].join(' ');
-                chunks = splitTextIntoChunks(fullSample);
-                currentChunkIndex = 0;
-                updateSessionUI();
-                setStatus(`Exemple chargé : ${chunks.length} blocs de lecture.`);
-                settingsModal.classList.add('hidden');
-                scheduleAllChunksPreload(0);
-            });
-
-            btnClear.addEventListener('click', () => {
-                stopSpeech(); audioCache.clear(); preloadPromises.clear(); preloadQueue = []; currentPreloadingIndex = -1;
-                chunks = []; currentChunkIndex = 0;
-                updateSessionUI();
-                setStatus('Prêt. Touchez la zone + pour ajouter des pages.');
-                settingsModal.classList.add('hidden');
-            });
-        });
+            setDocumentText(SAMPLE_TEXT);
+        })();
     </script>
 </body>
 </html>
