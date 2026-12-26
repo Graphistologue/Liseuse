@@ -164,22 +164,24 @@
 
             <div class="pt-4 border-t border-[#333333] flex flex-col gap-4">
                 <h3 class="font-bold text-white text-xl">Voix de lecture</h3>
-                <div class="flex flex-col gap-2 p-3 rounded-xl bg-[#111111] border border-[#FFD600]/60">
+
+                <!-- PIPER TTS LOCAL (PAR DÉFAUT) -->
+                <div class="flex flex-col gap-2 p-3 rounded-xl bg-[#111111] border border-[#FFD600]/50">
                     <label class="flex items-center gap-3 py-1 text-base text-[#FFD600] font-bold cursor-pointer">
-                        <input type="checkbox" id="usePiperTts" checked class="w-6 h-6 accent-[#FFD600] cursor-pointer">
-                        <span>Voix locale Piper TTS (UPMC — gratuit &amp; illimité)</span>
+                        <input type="checkbox" id="usePiperTts" class="w-6 h-6 accent-[#FFD600] cursor-pointer" checked>
+                        <span>Voix locale Piper UPMC (100 % gratuit, illimité, hors-ligne)</span>
                     </label>
-                    <div class="flex flex-col gap-1 pl-9">
-                        <label for="piperSpeakerSelect" class="text-sm text-[#BBBBBB]">Voix UPMC :</label>
-                        <select id="piperSpeakerSelect" class="w-full p-2.5 rounded-xl bg-black text-white border-2 border-[#666666] text-base focus:border-[#FFD600]">
-                            <option value="0">Femme (UPMC — Jessica)</option>
-                            <option value="1">Homme (UPMC — Pierre)</option>
+                    <div class="flex flex-col gap-1">
+                        <label for="piperSpeakerSelect" class="text-sm text-[#BBBBBB]">Choisir la voix UPMC :</label>
+                        <select id="piperSpeakerSelect" class="w-full p-3 rounded-xl bg-black text-white border-2 border-[#666666] text-base focus:border-[#FFD600]">
+                            <option value="0">Voix féminine (UPMC)</option>
+                            <option value="1">Voix masculine (UPMC)</option>
                         </select>
                     </div>
-                    <p class="text-xs text-[#BBBBBB] pl-9">Fonctionne directement dans le navigateur après le premier téléchargement (<code>fr_FR-upmc-medium</code>).</p>
                 </div>
+
                 <div class="flex flex-col gap-2">
-                    <label for="voiceSelect" class="font-semibold text-[#DDDDDD]">Voix du téléphone (secours) :</label>
+                    <label for="voiceSelect" class="font-semibold text-[#DDDDDD]">Voix du téléphone (repli Français) :</label>
                     <select id="voiceSelect" class="w-full p-3 rounded-xl bg-black text-white border-2 border-[#666666] text-lg focus:border-[#FFD600]">
                         <option value="">Chargement des voix françaises...</option>
                     </select>
@@ -225,12 +227,12 @@
                     <label for="openaiApiKey" class="font-bold text-white text-base">Clé API OpenAI (alternative voix humaine) :</label>
                     <label class="flex items-center gap-3 py-1 text-base text-[#DDDDDD] cursor-pointer">
                         <input type="checkbox" id="useOpenaiApi" class="w-6 h-6 accent-[#FFD600] cursor-pointer">
-                        <span>Utiliser l'API OpenAI (sinon voix Piper/Gemini/téléphone)</span>
+                        <span>Utiliser l'API OpenAI (sinon voix Gemini ou téléphone)</span>
                     </label>
                     <input type="password" id="openaiApiKey" placeholder="sk-..." autocomplete="off" class="w-full p-3 rounded-xl bg-black text-white border-2 border-[#666666] text-base focus:border-[#FFD600]">
                 </div>
 
-                <p class="text-xs text-[#777777] text-center pt-4">Version v3.0.4-piper — Correctif wasmPaths interne Piper</p>
+                <p class="text-xs text-[#777777] text-center pt-4">Version v3.0.5-piper — onnxruntime-web 1.19.2</p>
             </div>
         </div>
     </div>
@@ -285,15 +287,14 @@
             const btnFontPlus = document.getElementById('btnFontPlus');
             const extractedTextEl = document.getElementById('extractedText');
             const statusMessage = document.getElementById('statusMessage');
+            const usePiperTtsCheckbox = document.getElementById('usePiperTts');
+            const piperSpeakerSelect = document.getElementById('piperSpeakerSelect');
             const voiceSelect = document.getElementById('voiceSelect');
             const rateSlider = document.getElementById('rateSlider');
             const rateValue = document.getElementById('rateValue');
             const geminiApiKeyInput = document.getElementById('geminiApiKey');
             const openaiApiKeyInput = document.getElementById('openaiApiKey');
             const useGeminiApiCheckbox = document.getElementById('useGeminiApi');
-            const usePiperTtsCheckbox = document.getElementById('usePiperTts');
-            const piperSpeakerSelect = document.getElementById('piperSpeakerSelect');
-            const PIPER_DEFAULT_VOICE = 'fr_FR-upmc-medium';
             const useGeminiTtsCheckbox = document.getElementById('useGeminiTts');
             const geminiVoiceSelect = document.getElementById('geminiVoiceSelect');
             const useOpenaiApiCheckbox = document.getElementById('useOpenaiApi');
@@ -306,17 +307,17 @@
             const btnCancelCamera = document.getElementById('btnCancelCamera');
             const btnFinishCamera = document.getElementById('btnFinishCamera');
 
+            const PIPER_VOICE_ID = 'fr_FR-upmc-medium';
+            let piperModulePromise = null;
             let pages = [], currentPageIndex = 0, currentFontSize = 20;
             let isSpeaking = false, isPaused = false, isAnalyzing = false;
             let currentAudio = null, currentCharIndex = 0;
             let isFetchingAudio = false, speechRequestId = 0, activeAbortController = null;
             let audioCache = new Map(), frenchVoices = [], mediaStream = null, capturedBlobs = [], rateDebounceTimer = null;
-            let piperModulePromise = null;
 
+            // Préférences par défaut : Piper précoché, toutes les autres API décochées
             geminiApiKeyInput.value = localStorage.getItem('liseuse_gemini_key') || '';
             openaiApiKeyInput.value = localStorage.getItem('liseuse_openai_key') || '';
-
-            // Piper précoché par défaut ; toutes les autres API décochées par défaut
             usePiperTtsCheckbox.checked = localStorage.getItem('liseuse_use_piper') !== 'false';
             piperSpeakerSelect.value = localStorage.getItem('liseuse_piper_speaker') || '0';
             useGeminiApiCheckbox.checked = localStorage.getItem('liseuse_use_gemini') === 'true';
@@ -324,11 +325,11 @@
             geminiVoiceSelect.value = localStorage.getItem('liseuse_gemini_voice') || 'Aoede';
             useOpenaiApiCheckbox.checked = localStorage.getItem('liseuse_use_openai') === 'true';
 
+            usePiperTtsCheckbox.addEventListener('change', () => localStorage.setItem('liseuse_use_piper', usePiperTtsCheckbox.checked ? 'true' : 'false'));
+            piperSpeakerSelect.addEventListener('change', () => localStorage.setItem('liseuse_piper_speaker', piperSpeakerSelect.value));
             geminiApiKeyInput.addEventListener('change', () => localStorage.setItem('liseuse_gemini_key', geminiApiKeyInput.value.trim()));
             openaiApiKeyInput.addEventListener('change', () => localStorage.setItem('liseuse_openai_key', openaiApiKeyInput.value.trim()));
             useGeminiApiCheckbox.addEventListener('change', () => localStorage.setItem('liseuse_use_gemini', useGeminiApiCheckbox.checked ? 'true' : 'false'));
-            usePiperTtsCheckbox.addEventListener('change', () => localStorage.setItem('liseuse_use_piper', usePiperTtsCheckbox.checked ? 'true' : 'false'));
-            piperSpeakerSelect.addEventListener('change', () => localStorage.setItem('liseuse_piper_speaker', piperSpeakerSelect.value));
             useGeminiTtsCheckbox.addEventListener('change', () => localStorage.setItem('liseuse_use_gemini_tts', useGeminiTtsCheckbox.checked ? 'true' : 'false'));
             geminiVoiceSelect.addEventListener('change', () => localStorage.setItem('liseuse_gemini_voice', geminiVoiceSelect.value));
             useOpenaiApiCheckbox.addEventListener('change', () => localStorage.setItem('liseuse_use_openai', useOpenaiApiCheckbox.checked ? 'true' : 'false'));
@@ -384,37 +385,6 @@
                 view.setUint16(34, 16, true); writeStr(36, 'data'); view.setUint32(40, pcmLen, true);
                 for (let i = 0; i < pcmLen; i++) view.setUint8(44 + i, binaryStr.charCodeAt(i));
                 return new Blob([wavBuffer], { type: 'audio/wav' });
-            }
-
-            async function getPiperModule() {
-                if (!piperModulePromise) {
-                    piperModulePromise = (async () => {
-                        const mod = await import('https://esm.sh/@mintplex-labs/piper-tts-web@1.0.4');
-                        if (mod && mod.TtsSession) {
-                            mod.TtsSession.WASM_PATH = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/';
-                        }
-                        return mod;
-                    })();
-                }
-                return piperModulePromise;
-            }
-
-            async function callPiperTts(text, speakerId, onProgress) {
-                const tts = await getPiperModule();
-                const session = new tts.TtsSession({
-                    voiceId: PIPER_DEFAULT_VOICE,
-                    progress: (progress) => {
-                        if (onProgress && progress && typeof progress.loaded === 'number' && progress.total) {
-                            onProgress(Math.round((progress.loaded / progress.total) * 100));
-                        }
-                    },
-                    wasmPaths: {
-                        onnxWasm: 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/',
-                        piperData: 'https://cdn.jsdelivr.net/npm/@diffusionstudio/piper-wasm@1.0.0/build/piper_phonemize.data',
-                        piperWasm: 'https://cdn.jsdelivr.net/npm/@diffusionstudio/piper-wasm@1.0.0/build/piper_phonemize.wasm'
-                    }
-                });
-                return session.predict(text.slice(0, 4000), Number(speakerId) || 0);
             }
 
             btnOpenMenu.addEventListener('click', () => settingsModal.classList.remove('hidden'));
@@ -481,6 +451,36 @@
                 if (window.speechSynthesis.speaking || window.speechSynthesis.pending) { window.speechSynthesis.cancel(); setTimeout(doSpeak, 60); } else doSpeak();
             }
 
+            async function callPiperTts(text, speakerId = 0) {
+                if (!piperModulePromise) {
+                    piperModulePromise = (async () => {
+                        const mod = await import('https://esm.sh/@mintplex-labs/piper-tts-web@1.0.4');
+                        if (mod && mod.TtsSession) {
+                            mod.TtsSession.WASM_PATH = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.19.2/dist/';
+                        }
+                        return mod;
+                    })();
+                }
+                const tts = await piperModulePromise;
+                const session = new tts.TtsSession({
+                    voiceId: PIPER_VOICE_ID,
+                    progress: (p) => {
+                        if (p && p.total) {
+                            const pct = Math.round((p.loaded / p.total) * 100);
+                            setStatus(`Téléchargement de la voix Piper UPMC : ${pct}% (une seule fois)...`);
+                        }
+                    },
+                    wasmPaths: {
+                        onnxWasm: 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.19.2/dist/',
+                        piperData: 'https://cdn.jsdelivr.net/npm/@diffusionstudio/piper-wasm@1.0.0/build/piper_phonemize.data',
+                        piperWasm: 'https://cdn.jsdelivr.net/npm/@diffusionstudio/piper-wasm@1.0.0/build/piper_phonemize.wasm'
+                    }
+                });
+                const wavBlob = await session.predict(text, { speakerId });
+                if (!wavBlob) throw new Error('Audio Piper vide.');
+                return wavBlob;
+            }
+
             async function callGeminiTts(text, geminiKey, voiceName, signal) {
                 const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${encodeURIComponent(geminiKey)}`;
                 const resp = await fetch(endpoint, {
@@ -508,12 +508,13 @@
                 stopSpeech();
                 const myRequestId = speechRequestId;
 
+                // 1. PIPER TTS LOCAL (PAR DÉFAUT)
                 if (usePiperTtsCheckbox.checked) {
-                    const speakerId = piperSpeakerSelect.value || '0';
-                    const speakerLabel = speakerId === '1' ? 'Homme' : 'Femme';
-                    const cacheKey = `piper:${currentPageIndex}:${PIPER_DEFAULT_VOICE}:${speakerId}`;
+                    const speakerId = parseInt(piperSpeakerSelect.value, 10) || 0;
+                    const speakerLabel = speakerId === 1 ? 'Homme' : 'Femme';
+                    const cacheKey = `piper:${currentPageIndex}:${PIPER_VOICE_ID}:${speakerId}`;
                     if (audioCache.has(cacheKey)) {
-                        setStatus(`Lecture instantanée (Piper UPMC — ${speakerLabel}).`);
+                        setStatus(`Lecture instantanée (Piper UPMC ${speakerLabel}).`);
                         await playAudioBlob(audioCache.get(cacheKey), myRequestId);
                         return;
                     }
@@ -521,22 +522,21 @@
                         isFetchingAudio = true;
                         setStatus(`Préparation de la voix Piper UPMC (${speakerLabel})...`);
                         updatePlayButton(true);
-                        const wavBlob = await callPiperTts(text, speakerId, (pct) => {
-                            if (myRequestId === speechRequestId) setStatus(`Téléchargement de la voix Piper UPMC : ${pct}%...`);
-                        });
+                        const wavBlob = await callPiperTts(text, speakerId);
                         if (myRequestId !== speechRequestId) return;
                         isFetchingAudio = false;
                         audioCache.set(cacheKey, wavBlob);
-                        setStatus(`Lecture avec la voix locale Piper UPMC (${speakerLabel}).`);
+                        setStatus(`Lecture locale Piper UPMC (${speakerLabel}).`);
                         await playAudioBlob(wavBlob, myRequestId);
                         return;
                     } catch (err) {
                         if (myRequestId !== speechRequestId) return;
                         isFetchingAudio = false;
-                        setStatus(`Piper indisponible (${err.message || err}), bascule vers la voix du téléphone.`);
+                        setStatus(`Piper indisponible (${err.message || 'erreur'}), bascule vers la voix du téléphone.`);
                     }
                 }
 
+                // 2. GEMINI TTS (OPTIONNEL)
                 const geminiKey = (geminiApiKeyInput.value || '').trim();
                 if (useGeminiTtsCheckbox.checked && geminiKey) {
                     const voiceName = geminiVoiceSelect.value || 'Aoede';
@@ -557,6 +557,7 @@
                     }
                 }
 
+                // 3. OPENAI TTS (OPTIONNEL)
                 const openaiKey = (openaiApiKeyInput.value || '').trim();
                 if (useOpenaiApiCheckbox.checked && openaiKey) {
                     const cacheKey = `openai:${currentPageIndex}:nova`;
@@ -582,6 +583,7 @@
                     }
                 }
 
+                // 4. REPLI NATIF DU TÉLÉPHONE
                 if (myRequestId === speechRequestId) speakNativeFrom(0);
             }
 
