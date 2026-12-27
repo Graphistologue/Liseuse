@@ -169,9 +169,12 @@
             <div class="rounded-2xl bg-[#111111] border-2 border-[#444444] p-4 flex flex-col gap-3">
                 <p id="statusMessage" class="text-lg font-bold text-[#FFD600] break-words">Prêt.</p>
                 <div class="pt-2 border-t border-[#333333] flex flex-col gap-2">
-                    <div class="flex items-center justify-between">
+                    <div class="flex items-center justify-between gap-2">
                         <span class="text-sm font-bold text-[#CCCCCC] uppercase tracking-wide">Historique des étapes</span>
-                        <button id="btnClearLog" type="button" class="px-3 py-1 rounded-lg bg-[#1A1A1A] hover:bg-[#2A2A2A] text-xs font-bold text-[#FFD600] border border-[#FFD600]/60 cursor-pointer">Effacer</button>
+                        <div class="flex items-center gap-2">
+                            <button id="btnCopyLog" type="button" class="px-3 py-1 rounded-lg bg-[#FFD600] hover:bg-[#FFE44D] text-xs font-extrabold text-black cursor-pointer">Copier</button>
+                            <button id="btnClearLog" type="button" class="px-3 py-1 rounded-lg bg-[#1A1A1A] hover:bg-[#2A2A2A] text-xs font-bold text-[#FFD600] border border-[#FFD600]/60 cursor-pointer">Effacer</button>
+                        </div>
                     </div>
                     <div id="statusLog" class="max-h-40 overflow-y-auto flex flex-col gap-1.5 text-xs sm:text-sm font-mono text-[#DDDDDD] bg-black/60 rounded-xl p-3 border border-[#333333]">
                         <!-- Rempli dynamiquement -->
@@ -236,7 +239,7 @@
                 <input type="password" id="geminiApiKey" placeholder="Clé API Google Gemini (AIza...)" autocomplete="off" class="w-full p-3 rounded-xl bg-black text-white border-2 border-[#666666] text-base focus:border-[#FFD600]">
                 <p class="text-xs text-[#999999]">Activée automatiquement si une clé est enregistrée. En cas de clé vide, quota épuisé ou indisponibilité, Tesseract prend le relais.</p>
 
-                <p class="text-xs text-[#777777] text-center pt-4">v3.5.7-piper — Sauvegarde audio & reprise de lecture (IndexedDB)</p>
+                <p class="text-xs text-[#777777] text-center pt-4">v3.5.8-piper — Bouton Copier ajouté au journal</p>
             </div>
         </div>
     </div>
@@ -266,6 +269,7 @@
             const readerText = document.getElementById('readerText');
             const statusMessage = document.getElementById('statusMessage');
             const statusLog = document.getElementById('statusLog');
+            const btnCopyLog = document.getElementById('btnCopyLog');
             const btnClearLog = document.getElementById('btnClearLog');
             const liveBanner = document.getElementById('liveBanner');
 
@@ -496,6 +500,41 @@
                     if (logHistory.length > MAX_LOG_ENTRIES) logHistory.shift();
                     renderLogHistory();
                 }
+            }
+
+            if (btnCopyLog) {
+                btnCopyLog.addEventListener('click', async () => {
+                    if (!logHistory.length) {
+                        btnCopyLog.textContent = 'Vide';
+                        setTimeout(() => { btnCopyLog.textContent = 'Copier'; }, 1200);
+                        return;
+                    }
+                    const lines = [];
+                    for (let i = logHistory.length - 1; i >= 0; i--) {
+                        const entry = logHistory[i];
+                        lines.push(`[${entry.time}] ${entry.msg}`);
+                    }
+                    const textToCopy = lines.join('\n');
+                    try {
+                        if (navigator.clipboard && navigator.clipboard.writeText) {
+                            await navigator.clipboard.writeText(textToCopy);
+                        } else {
+                            const ta = document.createElement('textarea');
+                            ta.value = textToCopy;
+                            ta.style.position = 'fixed';
+                            ta.style.opacity = '0';
+                            document.body.appendChild(ta);
+                            ta.select();
+                            document.execCommand('copy');
+                            document.body.removeChild(ta);
+                        }
+                        btnCopyLog.textContent = 'Copié !';
+                        setTimeout(() => { btnCopyLog.textContent = 'Copier'; }, 1500);
+                    } catch (err) {
+                        btnCopyLog.textContent = 'Erreur';
+                        setTimeout(() => { btnCopyLog.textContent = 'Copier'; }, 1500);
+                    }
+                });
             }
 
             if (btnClearLog) {
