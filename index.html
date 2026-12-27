@@ -137,19 +137,19 @@
         <!-- Bandeau d'état en temps réel -->
         <div id="liveBanner" role="status" aria-live="polite">Initialisation...</div>
 
-        <!-- ZONE 2 : TEXTE CONTINU VERTICAL (défilement tactile bidirectionnel) -->
-        <section id="textScrollArea" class="h-[52%] w-full border-b-4 border-white bg-[#0A0A0A]">
+        <!-- ZONE 2 : TEXTE CONTINU VERTICAL (agrandie à 64%) -->
+        <section id="textScrollArea" class="h-[64%] w-full border-b-4 border-white bg-[#0A0A0A]">
             <p id="readerText" class="text-white font-bold" style="font-size: 28px;">
                 Chargement de l'exemple...
             </p>
         </section>
 
-        <!-- ZONE 3 : LECTURE / PAUSE (jauge verticale intégrée) -->
-        <button id="btnPlayPause" type="button" data-ready="false" aria-label="Lire ou mettre en pause" class="h-[37%] w-full tap-active cursor-pointer shrink-0">
+        <!-- ZONE 3 : LECTURE / PAUSE (réduite d'un tiers : 37% → 25%) -->
+        <button id="btnPlayPause" type="button" data-ready="false" aria-label="Lire ou mettre en pause" class="h-[25%] w-full tap-active cursor-pointer shrink-0">
             <div id="playFillBar"></div>
             <div id="playIconLayer">
-                <svg id="iconPlay" class="w-28 h-28 sm:w-32 sm:h-32 ml-3" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
-                <svg id="iconPause" class="hidden w-28 h-28 sm:w-32 sm:h-32" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+                <svg id="iconPlay" class="w-20 h-20 sm:w-24 sm:h-24 ml-2" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                <svg id="iconPause" class="hidden w-20 h-20 sm:w-24 sm:h-24" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
             </div>
         </button>
     </div>
@@ -233,7 +233,7 @@
                 <input type="password" id="geminiApiKey" placeholder="Clé API Google Gemini (AIza...)" autocomplete="off" class="w-full p-3 rounded-xl bg-black text-white border-2 border-[#666666] text-base focus:border-[#FFD600]">
                 <p class="text-sm text-[#AAAAAA]">Activée automatiquement si une clé est enregistrée. En cas de clé vide, quota épuisé ou indisponibilité, Tesseract prend le relais.</p>
 
-                <p class="text-xs text-[#777777] text-center pt-4">v3.6.3-piper — Démarrage Piper + défilement 60fps corrigés</p>
+                <p class="text-xs text-[#777777] text-center pt-4">v3.6.4-piper — Zone texte agrandie (64%) + bouton Play compact (25%)</p>
             </div>
         </div>
     </div>
