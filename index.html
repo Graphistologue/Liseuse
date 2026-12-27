@@ -163,16 +163,19 @@
 
         <div class="flex-1 overflow-y-auto px-5 py-6 max-w-2xl w-full mx-auto flex flex-col gap-6 text-lg">
             <!-- État & Historique -->
-            <div class="rounded-2xl bg-[#111111] border-2 border-[#444444] p-4 flex flex-col gap-3">
-                <p id="statusMessage" class="text-lg font-bold text-[#FFD600] break-words">Initialisation...</p>
-                <div class="flex items-center justify-between pt-2 border-t border-[#2E2E2E]">
-                    <span class="text-sm font-bold text-[#BBBBBB] uppercase tracking-wide">Historique des étapes</span>
-                    <div class="flex gap-2">
-                        <button id="btnCopyLog" type="button" class="px-3 py-1 rounded-lg bg-[#FFD600] text-black font-bold text-sm cursor-pointer">Copier</button>
-                        <button id="btnClearLog" type="button" class="px-3 py-1 rounded-lg bg-[#1A1A1A] text-white border border-[#666666] font-bold text-sm cursor-pointer">Effacer</button>
+            <div class="flex flex-col gap-3">
+                <h3 class="font-bold text-white text-xl">Console de débogage</h3>
+                <div class="rounded-2xl bg-[#111111] border-2 border-[#444444] p-4 flex flex-col gap-3">
+                    <p id="statusMessage" class="text-lg font-bold text-[#FFD600] break-words">Initialisation...</p>
+                    <div class="flex items-center justify-between pt-2 border-t border-[#2E2E2E]">
+                        <span class="text-sm font-bold text-[#BBBBBB] uppercase tracking-wide">Historique des étapes</span>
+                        <div class="flex gap-2">
+                            <button id="btnCopyLog" type="button" class="px-3 py-1 rounded-lg bg-[#FFD600] text-black font-bold text-sm cursor-pointer">Copier</button>
+                            <button id="btnClearLog" type="button" class="px-3 py-1 rounded-lg bg-[#1A1A1A] text-white border border-[#666666] font-bold text-sm cursor-pointer">Effacer</button>
+                        </div>
                     </div>
+                    <div id="statusLog" class="max-h-40 overflow-y-auto text-xs font-mono space-y-1 text-[#CCCCCC] bg-black/60 rounded-xl p-2 border border-[#2A2A2A]"></div>
                 </div>
-                <div id="statusLog" class="max-h-40 overflow-y-auto text-xs font-mono space-y-1 text-[#CCCCCC] bg-black/60 rounded-xl p-2 border border-[#2A2A2A]"></div>
             </div>
 
             <!-- Ajouter des pages -->
@@ -192,20 +195,29 @@
                 <input type="range" id="fontSizeSlider" min="18" max="64" step="2" value="28" class="w-full cursor-pointer">
             </div>
 
+            <!-- Vitesse de lecture (placée juste sous la taille du texte) -->
+            <div class="pt-4 border-t border-[#333333] flex flex-col gap-2">
+                <div class="flex justify-between items-center">
+                    <label for="rateSlider" class="font-bold text-white text-xl">Vitesse de lecture</label>
+                    <span id="rateValue" class="font-extrabold text-[#FFD600] text-xl">1.0x</span>
+                </div>
+                <input type="range" id="rateSlider" min="0.7" max="1.5" step="0.05" value="1.0" class="w-full cursor-pointer">
+            </div>
+
             <!-- Voix de lecture -->
             <div class="pt-4 border-t border-[#333333] flex flex-col gap-4">
                 <h3 class="font-bold text-white text-xl">Voix de lecture</h3>
                 <label class="flex items-start gap-3 p-3 rounded-xl bg-[#111111] border border-[#444444] cursor-pointer">
                     <input type="radio" name="ttsEngine" value="piper" id="radioPiper" checked class="w-6 h-6 mt-1 accent-[#FFD600] cursor-pointer">
                     <div>
-                        <div class="font-extrabold text-[#FFD600]">Voix Piper UPMC (recommandée)</div>
+                        <div id="labelPiperTitle" class="font-extrabold text-[#FFD600]">Voix Piper UPMC (recommandée)</div>
                         <div class="text-sm text-[#CCCCCC]">Voix naturelle locale, sans crédit ni abonnement.</div>
                     </div>
                 </label>
                 <label class="flex items-start gap-3 p-3 rounded-xl bg-[#111111] border border-[#444444] cursor-pointer">
                     <input type="radio" name="ttsEngine" value="native" id="radioNative" class="w-6 h-6 mt-1 accent-[#FFD600] cursor-pointer">
                     <div class="w-full">
-                        <div class="font-extrabold text-white">Voix du téléphone</div>
+                        <div id="labelNativeTitle" class="font-extrabold text-white">Voix du téléphone</div>
                         <div class="text-sm text-[#CCCCCC] mb-2">Synthèse vocale intégrée à votre appareil (Français).</div>
                         <select id="voiceSelect" class="w-full p-2 rounded-lg bg-black text-white border border-[#666666] text-base">
                             <option value="">Voix par défaut du système</option>
@@ -213,27 +225,35 @@
                         <button id="btnTestVoice" type="button" class="mt-2 px-4 py-2 rounded-lg bg-[#222222] text-[#FFD600] border border-[#FFD600] text-sm font-bold cursor-pointer">Tester la voix</button>
                     </div>
                 </label>
-
-                <div class="flex flex-col gap-2">
-                    <div class="flex justify-between items-center">
-                        <label for="rateSlider" class="font-semibold text-[#DDDDDD]">Vitesse de lecture :</label>
-                        <span id="rateValue" class="font-extrabold text-[#FFD600] text-xl">1.0x</span>
-                    </div>
-                    <input type="range" id="rateSlider" min="0.7" max="1.5" step="0.05" value="1.0" class="w-full cursor-pointer">
-                </div>
             </div>
 
-            <!-- OCR Gemini / Tesseract -->
+            <!-- Clé API GEMINI -->
             <div class="pt-4 border-t border-[#333333] flex flex-col gap-3 pb-8">
-                <h3 class="font-bold text-[#FFD600] text-xl">✨ Lecture photo (OCR)</h3>
-                <label class="flex items-center gap-3 py-1 text-base text-white font-bold cursor-pointer">
-                    <input type="checkbox" id="useGeminiApi" class="w-6 h-6 accent-[#FFD600] cursor-pointer">
-                    <span>Utiliser l'API Gemini si une clé est saisie (sinon Tesseract gratuit)</span>
-                </label>
+                <h3 class="font-bold text-white text-xl">Clé API GEMINI</h3>
                 <input type="password" id="geminiApiKey" placeholder="Clé API Google Gemini (AIza...)" autocomplete="off" class="w-full p-3 rounded-xl bg-black text-white border-2 border-[#666666] text-base focus:border-[#FFD600]">
-                <p class="text-sm text-[#AAAAAA]">Activée automatiquement si une clé est enregistrée. En cas de clé vide, quota épuisé ou indisponibilité, Tesseract prend le relais.</p>
 
-                <p class="text-xs text-[#777777] text-center pt-4">v3.6.5-piper — Défilement continu 60fps sans saccade (même en très gros texte)</p>
+                <!-- Case 1 : Analyse du texte (OCR) -->
+                <label class="flex items-start gap-3 p-3 rounded-xl bg-[#111111] border border-[#444444] cursor-pointer">
+                    <input type="checkbox" id="useGeminiApi" class="w-6 h-6 mt-1 shrink-0 accent-[#FFD600] cursor-pointer">
+                    <div class="flex flex-col gap-1">
+                        <span class="font-extrabold text-white">Analyse du texte avec Gemini (OCR)</span>
+                        <span class="text-sm text-[#CCCCCC]"><strong class="text-[#FFD600]">Recommandé :</strong> qualité nettement supérieure sur les photos, les colonnes de magazines et les mots coupés (repli automatique sur Tesseract gratuit si besoin).</span>
+                    </div>
+                </label>
+
+                <!-- Case 2 : Voix Gemini (Audio) + compteur de crédits -->
+                <label class="flex items-start gap-3 p-3 rounded-xl bg-[#111111] border border-[#444444] cursor-pointer">
+                    <input type="checkbox" id="useGeminiTts" class="w-6 h-6 mt-1 shrink-0 accent-[#FFD600] cursor-pointer">
+                    <div class="flex flex-col gap-1 w-full">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="font-extrabold text-white">Voix Gemini (Audio)</span>
+                            <span id="geminiTtsQuotaBadge" class="hidden px-2 py-0.5 rounded-md bg-[#222222] border border-[#FFD600]/60 text-xs font-bold text-[#FFD600]"></span>
+                        </div>
+                        <span class="text-sm text-[#CCCCCC]"><strong class="text-[#FF9F43]">Attention :</strong> voix ultra-naturelle, mais limitée à 10 conversions audio par jour avec la clé gratuite.</span>
+                    </div>
+                </label>
+
+                <p class="text-xs text-[#777777] text-center pt-4">v3.6.7-piper — Clé API Gemini &amp; compteur de quota audio</p>
             </div>
         </div>
     </div>
@@ -275,12 +295,16 @@
 
             const radioPiper = document.getElementById('radioPiper');
             const radioNative = document.getElementById('radioNative');
+            const labelPiperTitle = document.getElementById('labelPiperTitle');
+            const labelNativeTitle = document.getElementById('labelNativeTitle');
             const voiceSelect = document.getElementById('voiceSelect');
             const btnTestVoice = document.getElementById('btnTestVoice');
             const rateSlider = document.getElementById('rateSlider');
             const rateValue = document.getElementById('rateValue');
 
             const useGeminiApiCheckbox = document.getElementById('useGeminiApi');
+            const useGeminiTtsCheckbox = document.getElementById('useGeminiTts');
+            const geminiTtsQuotaBadge = document.getElementById('geminiTtsQuotaBadge');
             const geminiApiKeyInput = document.getElementById('geminiApiKey');
 
             // --- État global ---
@@ -424,6 +448,51 @@
                 if (currentAudio) currentAudio.playbackRate = r;
             });
 
+            const GEMINI_TTS_DAILY_LIMIT = 10;
+
+            function getTodayKey() {
+                const d = new Date();
+                return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+            }
+
+            function getGeminiTtsQuotaState() {
+                const today = getTodayKey();
+                let used = 0;
+                let resetAt = 0;
+                try {
+                    const saved = JSON.parse(localStorage.getItem('liseuse_gemini_tts_quota') || '{}');
+                    if (saved.date === today) {
+                        used = parseInt(saved.used || '0', 10) || 0;
+                        resetAt = parseInt(saved.resetAt || '0', 10) || 0;
+                    }
+                } catch (_) {}
+                const remaining = Math.max(0, GEMINI_TTS_DAILY_LIMIT - used);
+                return { date: today, used, remaining, resetAt };
+            }
+
+            function updateGeminiTtsQuotaBadge() {
+                const hasKey = !!geminiApiKeyInput.value.trim();
+                if (!hasKey) {
+                    geminiTtsQuotaBadge.classList.add('hidden');
+                    return;
+                }
+                const q = getGeminiTtsQuotaState();
+                geminiTtsQuotaBadge.classList.remove('hidden');
+
+                if (q.remaining > 0 && !(q.resetAt && q.resetAt > Date.now())) {
+                    geminiTtsQuotaBadge.textContent = `${q.remaining}/${GEMINI_TTS_DAILY_LIMIT} restants`;
+                    geminiTtsQuotaBadge.className = 'px-2 py-0.5 rounded-md bg-[#222222] border border-[#FFD600]/60 text-xs font-bold text-[#FFD600]';
+                } else {
+                    const nextDate = q.resetAt && q.resetAt > Date.now()
+                        ? new Date(q.resetAt)
+                        : (() => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(0, 0, 0, 0); return d; })();
+                    const dateStr = nextDate.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit' });
+                    const timeStr = nextDate.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+                    geminiTtsQuotaBadge.textContent = `0/${GEMINI_TTS_DAILY_LIMIT} — dispo ${dateStr} à ${timeStr}`;
+                    geminiTtsQuotaBadge.className = 'px-2 py-0.5 rounded-md bg-[#2A1515] border border-[#FF6B6B] text-xs font-bold text-[#FF6B6B]';
+                }
+            }
+
             const savedGeminiKey = localStorage.getItem('liseuse_gemini_key') || '';
             geminiApiKeyInput.value = savedGeminiKey;
             const savedUseGemini = localStorage.getItem('liseuse_use_gemini');
@@ -432,6 +501,8 @@
             } else {
                 useGeminiApiCheckbox.checked = savedUseGemini === '1';
             }
+            useGeminiTtsCheckbox.checked = localStorage.getItem('liseuse_use_gemini_tts') === '1';
+            updateGeminiTtsQuotaBadge();
 
             geminiApiKeyInput.addEventListener('input', () => {
                 const key = geminiApiKeyInput.value.trim();
@@ -440,9 +511,13 @@
                     useGeminiApiCheckbox.checked = true;
                     localStorage.setItem('liseuse_use_gemini', '1');
                 }
+                updateGeminiTtsQuotaBadge();
             });
             useGeminiApiCheckbox.addEventListener('change', () => {
                 localStorage.setItem('liseuse_use_gemini', useGeminiApiCheckbox.checked ? '1' : '0');
+            });
+            useGeminiTtsCheckbox.addEventListener('change', () => {
+                localStorage.setItem('liseuse_use_gemini_tts', useGeminiTtsCheckbox.checked ? '1' : '0');
             });
 
             // --- IndexedDB pour sauvegarder les audios WAV & la session ---
@@ -919,10 +994,25 @@
             btnCloseMenu.addEventListener('click', () => settingsModal.classList.add('hidden'));
             btnGalleryMenu.addEventListener('click', () => { settingsModal.classList.add('hidden'); galleryInput.click(); });
 
+            function updateVoiceSelectionColors() {
+                const isPiper = radioPiper.checked;
+                if (labelPiperTitle) {
+                    labelPiperTitle.classList.toggle('text-[#FFD600]', isPiper);
+                    labelPiperTitle.classList.toggle('text-white', !isPiper);
+                }
+                if (labelNativeTitle) {
+                    labelNativeTitle.classList.toggle('text-[#FFD600]', !isPiper);
+                    labelNativeTitle.classList.toggle('text-white', isPiper);
+                }
+            }
+            updateVoiceSelectionColors();
+
             radioPiper.addEventListener('change', () => {
+                updateVoiceSelectionColors();
                 if (radioPiper.checked) startPreparation(false);
             });
             radioNative.addEventListener('change', () => {
+                updateVoiceSelectionColors();
                 if (radioNative.checked) {
                     stopPlayback(false);
                     setButtonProgress(100, true);
@@ -957,6 +1047,91 @@
                     };
                     img.src = objUrl;
                 });
+            }
+
+            // --- Optimisations Tesseract (pré-traitement + worker persistant + nettoyage) ---
+            let tesseractWorker = null;
+            let tesseractProgressCb = null;
+
+            function preprocessForTesseract(dataUrl) {
+                return new Promise((resolve) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        const maxDim = 1800;
+                        let w = img.naturalWidth || img.width;
+                        let h = img.naturalHeight || img.height;
+                        if (w > maxDim || h > maxDim) {
+                            const ratio = Math.min(maxDim / w, maxDim / h);
+                            w = Math.round(w * ratio);
+                            h = Math.round(h * ratio);
+                        }
+                        const canvas = document.createElement('canvas');
+                        canvas.width = w;
+                        canvas.height = h;
+                        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+                        ctx.drawImage(img, 0, 0, w, h);
+
+                        const imgData = ctx.getImageData(0, 0, w, h);
+                        const d = imgData.data;
+                        const contrast = 1.45;
+                        const intercept = 128 * (1 - contrast);
+
+                        for (let i = 0; i < d.length; i += 4) {
+                            // Luminance (niveaux de gris)
+                            const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+                            // Contraste renforcé pour faire ressortir l'encre sur papier gris/jauni
+                            const val = Math.max(0, Math.min(255, lum * contrast + intercept));
+                            d[i] = val;
+                            d[i + 1] = val;
+                            d[i + 2] = val;
+                        }
+                        ctx.putImageData(imgData, 0, 0);
+                        resolve(canvas.toDataURL('image/jpeg', 0.90));
+                    };
+                    img.onerror = () => resolve(dataUrl);
+                    img.src = dataUrl;
+                });
+            }
+
+            async function getTesseractWorker() {
+                if (!tesseractWorker) {
+                    tesseractWorker = await Tesseract.createWorker('fra', 1, {
+                        logger: (m) => {
+                            if (tesseractProgressCb && m.status === 'recognizing text' && typeof m.progress === 'number') {
+                                tesseractProgressCb(Math.round(m.progress * 100));
+                            }
+                        }
+                    });
+                }
+                return tesseractWorker;
+            }
+
+            function cleanTesseractText(raw) {
+                return (raw || '')
+                    // Recolle les mots coupés en fin de ligne (exem-\nple -> exemple)
+                    .replace(/([a-zA-ZàâäéèêëïîôöùûüÿçÀÂÄÉÈÊËÏÎÔÖÙÛÜŸÇ])-\s*\r?\n\s*([a-zA-ZàâäéèêëïîôöùûüÿçÀÂÄÉÈÊËÏÎÔÖÙÛÜŸÇ])/g, '$1$2')
+                    // Supprime les lignes composées uniquement d'un numéro de page
+                    .replace(/^\s*\d{1,4}\s*$/gm, '')
+                    // Remplace les sauts de ligne simples par des espaces (garde les doubles sauts de paragraphe)
+                    .replace(/([^\n])\r?\n([^\n])/g, '$1 $2')
+                    // Nettoie les espaces multiples
+                    .replace(/[ \t]{2,}/g, ' ')
+                    .replace(/\n{3,}/g, '\n\n')
+                    .trim();
+            }
+
+            async function runOptimizedTesseract(dataUrl, labelPrefix) {
+                const processedUrl = await preprocessForTesseract(dataUrl);
+                const worker = await getTesseractWorker();
+                tesseractProgressCb = (pct) => {
+                    setStatus(`${labelPrefix} : ${pct} %`, false, 'tess_prog');
+                };
+                try {
+                    const res = await worker.recognize(processedUrl);
+                    return cleanTesseractText(res?.data?.text || '');
+                } finally {
+                    tesseractProgressCb = null;
+                }
             }
 
             // --- OCR Gemini Vision avec repli 404/503 ---
@@ -1016,25 +1191,17 @@
                                 text = await extractTextWithGemini(dataUrl, geminiKey);
                             } catch (gemErr) {
                                 setStatus(`Gemini : ${gemErr.message} — bascule sur Tesseract...`, true);
-                                const res = await Tesseract.recognize(dataUrl, 'fra', {
-                                    logger: (m) => {
-                                        if (m.status === 'recognizing text' && typeof m.progress === 'number') {
-                                            setStatus(`Bascule Tesseract (${gemErr.message}) (image ${i + 1}/${files.length}) : ${Math.round(m.progress * 100)} %`, false, 'tess_prog');
-                                        }
-                                    }
-                                });
-                                text = (res?.data?.text || '').trim();
+                                text = await runOptimizedTesseract(
+                                    dataUrl,
+                                    `Bascule Tesseract (${gemErr.message}) (image ${i + 1}/${files.length})`
+                                );
                             }
                         } else {
-                            setStatus(`Analyse Tesseract (image ${i + 1}/${files.length})...`);
-                            const res = await Tesseract.recognize(dataUrl, 'fra', {
-                                logger: (m) => {
-                                    if (m.status === 'recognizing text' && typeof m.progress === 'number') {
-                                        setStatus(`Tesseract (image ${i + 1}/${files.length}) : ${Math.round(m.progress * 100)} %`, false, 'tess_prog');
-                                    }
-                                }
-                            });
-                            text = (res?.data?.text || '').trim();
+                            setStatus(`Analyse Tesseract optimisée (image ${i + 1}/${files.length})...`);
+                            text = await runOptimizedTesseract(
+                                dataUrl,
+                                `Tesseract (image ${i + 1}/${files.length})`
+                            );
                         }
 
                         if (text) extractedParts.push(text);
