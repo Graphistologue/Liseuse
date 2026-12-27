@@ -1004,9 +1004,16 @@
             function stopPlayback(resetPos = false) {
                 if ('speechSynthesis' in window) window.speechSynthesis.cancel();
                 if (currentAudio) {
-                    currentAudio.pause();
-                    currentAudio.src = '';
+                    const oldAudio = currentAudio;
                     currentAudio = null;
+                    oldAudio.onended = null;
+                    oldAudio.onerror = null;
+                    oldAudio.ontimeupdate = null;
+                    oldAudio.onplay = null;
+                    oldAudio.onloadedmetadata = null;
+                    oldAudio.pause();
+                    oldAudio.removeAttribute('src');
+                    oldAudio.load();
                 }
                 if (scrollRafId) {
                     cancelAnimationFrame(scrollRafId);
@@ -1038,8 +1045,11 @@
                 }
 
                 if (currentAudio) {
-                    currentAudio.pause();
+                    const oldAudio = currentAudio;
                     currentAudio = null;
+                    oldAudio.onended = null;
+                    oldAudio.onerror = null;
+                    oldAudio.pause();
                 }
 
                 currentChunkIndex = idx;
@@ -1079,6 +1089,7 @@
 
                 audio.onerror = () => {
                     URL.revokeObjectURL(url);
+                    if (currentAudio !== audio) return;
                     setStatus('Erreur de lecture audio.', true);
                     stopPlayback(false);
                 };
