@@ -345,8 +345,6 @@
                 if (scrollRafId) return;
                 const step = () => {
                     if (!isUserScrolling && isSpeaking && !isPaused) {
-                        // En mode Piper, on lit directement currentAudio.currentTime à chaque image (60fps)
-                        // au lieu d'attendre les événements ontimeupdate (~4fps).
                         if (currentAudio && currentAudio.duration > 0 && !radioNative.checked) {
                             const frac = currentAudio.currentTime / currentAudio.duration;
                             const overall = computeOverallProgress(currentChunkIndex, frac);
@@ -358,7 +356,6 @@
                         const diff = targetScrollTop - current;
                         if (Math.abs(diff) > 0.25) {
                             ignoreScrollUntil = Date.now() + 80;
-                            // Lissage constant indépendant de la taille du texte
                             textScrollArea.scrollTop = current + diff * 0.08;
                         }
                         scrollRafId = requestAnimationFrame(step);
@@ -773,7 +770,7 @@
                     return;
                 }
 
-                // Mode Piper : trouver le bloc correspondant
+                // Mode Piper / Gemini TTS : trouver le bloc correspondant
                 let foundIdx = 0;
                 for (let i = 0; i < chunkCharOffsets.length; i++) {
                     if (chunkCharOffsets[i] <= targetChar) foundIdx = i;
@@ -819,6 +816,24 @@
             textScrollArea.addEventListener('pointerdown', onUserScrollStart, { passive: true });
             textScrollArea.addEventListener('wheel', onUserScrollActivity, { passive: true });
             textScrollArea.addEventListener('scroll', onUserScrollActivity, { passive: true });
+
+            // --- Préparation Audio (Gemini TTS optionnel + Piper en local + IndexedDB) ---
+            async function startPreparation(isInitialRestore = false) {
+                const myGen = ++prepGenerationId;
+                const clean = (currentText || '').trim();
+                if (!clean) {
+                    textChunks = [];
+                    audioBlobs = [];
+                    setButtonProgress(0, false);
+                    setStatus('Aucun texte. Touchez ☰ pour ajouter des photos.');
+                    return;
+                }
+
+                if (radioNative.checked) {
+                    setButtonProgress(100, true);
+                    setStatus('Mode Voix du téléphone prêt.');
+                    return;
+                }
 
                 // Mode Voix Gemini TTS (envoi par gros blocs de ~8 000 caractères max, soit ~5 pages)
                 const geminiKey = geminiApiKeyInput.value.trim();
@@ -1052,7 +1067,7 @@
                     isPaused = false;
                     updatePlayIcons(true);
                     startSmoothScrollLoop();
-                    setStatus(`Lecture audio Piper (${idx + 1}/${textChunks.length}).`);
+                    setStatus(`Lecture audio (${idx + 1}/${textChunks.length}).`);
                 };
 
                 audio.onended = () => {
@@ -1244,9 +1259,7 @@
                         const intercept = 128 * (1 - contrast);
 
                         for (let i = 0; i < d.length; i += 4) {
-                            // Luminance (niveaux de gris)
                             const lum = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-                            // Contraste renforcé pour faire ressortir l'encre sur papier gris/jauni
                             const val = Math.max(0, Math.min(255, lum * contrast + intercept));
                             d[i] = val;
                             d[i + 1] = val;
@@ -1275,13 +1288,9 @@
 
             function cleanTesseractText(raw) {
                 return (raw || '')
-                    // Recolle les mots coupés en fin de ligne (exem-\nple -> exemple)
                     .replace(/([a-zA-ZàâäéèêëïîôöùûüÿçÀÂÄÉÈÊËÏÎÔÖÙÛÜŸÇ])-\s*\r?\n\s*([a-zA-ZàâäéèêëïîôöùûüÿçÀÂÄÉÈÊËÏÎÔÖÙÛÜŸÇ])/g, '$1$2')
-                    // Supprime les lignes composées uniquement d'un numéro de page
                     .replace(/^\s*\d{1,4}\s*$/gm, '')
-                    // Remplace les sauts de ligne simples par des espaces (garde les doubles sauts de paragraphe)
                     .replace(/([^\n])\r?\n([^\n])/g, '$1 $2')
-                    // Nettoie les espaces multiples
                     .replace(/[ \t]{2,}/g, ' ')
                     .replace(/\n{3,}/g, '\n\n')
                     .trim();
