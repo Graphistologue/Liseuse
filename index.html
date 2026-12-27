@@ -233,7 +233,7 @@
                 <input type="password" id="geminiApiKey" placeholder="Clé API Google Gemini (AIza...)" autocomplete="off" class="w-full p-3 rounded-xl bg-black text-white border-2 border-[#666666] text-base focus:border-[#FFD600]">
                 <p class="text-sm text-[#AAAAAA]">Activée automatiquement si une clé est enregistrée. En cas de clé vide, quota épuisé ou indisponibilité, Tesseract prend le relais.</p>
 
-                <p class="text-xs text-[#777777] text-center pt-4">v3.6.4-piper — Zone texte agrandie (64%) + bouton Play compact (25%)</p>
+                <p class="text-xs text-[#777777] text-center pt-4">v3.6.5-piper — Défilement continu 60fps sans saccade (même en très gros texte)</p>
             </div>
         </div>
     </div>
@@ -316,16 +316,26 @@
                     .join(':');
             }
 
-            // --- Synchronisation du défilement vertical (fluide 60fps) ---
+            // --- Synchronisation du défilement vertical (téléprompteur 60fps sans saccade) ---
             function startSmoothScrollLoop() {
                 if (scrollRafId) return;
                 const step = () => {
                     if (!isUserScrolling && isSpeaking && !isPaused) {
+                        // En mode Piper, on lit directement currentAudio.currentTime à chaque image (60fps)
+                        // au lieu d'attendre les événements ontimeupdate (~4fps).
+                        if (currentAudio && currentAudio.duration > 0 && !radioNative.checked) {
+                            const frac = currentAudio.currentTime / currentAudio.duration;
+                            const overall = computeOverallProgress(currentChunkIndex, frac);
+                            const maxScroll = Math.max(0, textScrollArea.scrollHeight - textScrollArea.clientHeight);
+                            targetScrollTop = Math.max(0, Math.min(maxScroll, maxScroll * overall));
+                        }
+
                         const current = textScrollArea.scrollTop;
                         const diff = targetScrollTop - current;
-                        if (Math.abs(diff) > 0.35) {
+                        if (Math.abs(diff) > 0.25) {
                             ignoreScrollUntil = Date.now() + 80;
-                            textScrollArea.scrollTop = current + diff * 0.14;
+                            // Lissage constant indépendant de la taille du texte
+                            textScrollArea.scrollTop = current + diff * 0.08;
                         }
                         scrollRafId = requestAnimationFrame(step);
                     } else {
@@ -741,6 +751,10 @@
                     currentAudio.src = '';
                     currentAudio = null;
                 }
+                if (scrollRafId) {
+                    cancelAnimationFrame(scrollRafId);
+                    scrollRafId = null;
+                }
                 isSpeaking = false;
                 isPaused = false;
                 if (resetPos) {
@@ -788,8 +802,6 @@
                 audio.ontimeupdate = () => {
                     if (currentAudio !== audio) return;
                     currentChunkTime = audio.currentTime;
-                    const frac = audio.duration ? (audio.currentTime / audio.duration) : 0;
-                    syncScrollToProgress(computeOverallProgress(idx, frac));
                     scheduleSavePosition();
                 };
 
@@ -797,6 +809,7 @@
                     isSpeaking = true;
                     isPaused = false;
                     updatePlayIcons(true);
+                    startSmoothScrollLoop();
                     setStatus(`Lecture audio Piper (${idx + 1}/${textChunks.length}).`);
                 };
 
@@ -895,6 +908,7 @@
                     currentAudio.play();
                     isPaused = false;
                     updatePlayIcons(true);
+                    startSmoothScrollLoop();
                 } else {
                     playPiperChunk(currentChunkIndex, currentChunkTime, null);
                 }
