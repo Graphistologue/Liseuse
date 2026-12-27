@@ -249,11 +249,11 @@
                             <span class="font-extrabold text-white">Voix Gemini (Audio)</span>
                             <span id="geminiTtsQuotaBadge" class="hidden px-2 py-0.5 rounded-md bg-[#222222] border border-[#FFD600]/60 text-xs font-bold text-[#FFD600]"></span>
                         </div>
-                        <span class="text-sm text-[#CCCCCC]"><strong class="text-[#FF9F43]">Attention :</strong> voix ultra-naturelle, mais limitée à 10 conversions audio par jour avec la clé gratuite.</span>
+                        <span class="text-sm text-[#CCCCCC]"><strong class="text-[#FF9F43]">Attention :</strong> voix plus naturelles et chaleureuses, mais limitées à 10 conversions audio par jour avec la clé gratuite.</span>
                     </div>
                 </label>
 
-                <p class="text-xs text-[#777777] text-center pt-4">v3.6.7-piper — Clé API Gemini &amp; compteur de quota audio</p>
+                <p class="text-xs text-[#777777] text-center pt-4">v3.6.9-piper — Lots de 5 photos &amp; découpage Gemini TTS</p>
             </div>
         </div>
     </div>
@@ -493,6 +493,92 @@
                 }
             }
 
+            function recordGeminiTtsUsage() {
+                const today = getTodayKey();
+                const q = getGeminiTtsQuotaState();
+                const nextUsed = Math.min(GEMINI_TTS_DAILY_LIMIT, q.used + 1);
+                localStorage.setItem('liseuse_gemini_tts_quota', JSON.stringify({
+                    date: today,
+                    used: nextUsed,
+                    resetAt: 0
+                }));
+                updateGeminiTtsQuotaBadge();
+            }
+
+            function markGeminiTtsExhausted(retryAfterMs = 0) {
+                const today = getTodayKey();
+                const resetAt = retryAfterMs > 0
+                    ? Date.now() + retryAfterMs
+                    : (() => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(0, 0, 0, 0); return d.getTime(); })();
+                localStorage.setItem('liseuse_gemini_tts_quota', JSON.stringify({
+                    date: today,
+                    used: GEMINI_TTS_DAILY_LIMIT,
+                    resetAt
+                }));
+                updateGeminiTtsQuotaBadge();
+            }
+
+            function pcmBase64ToWavBlob(base64Pcm, sampleRate = 24000) {
+                const binary = atob(base64Pcm);
+                const pcmLen = binary.length;
+                const buffer = new ArrayBuffer(44 + pcmLen);
+                const view = new DataView(buffer);
+                const writeStr = (offset, str) => {
+                    for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+                };
+                writeStr(0, 'RIFF');
+                view.setUint32(4, 36 + pcmLen, true);
+                writeStr(8, 'WAVE');
+                writeStr(12, 'fmt ');
+                view.setUint32(16, 16, true);
+                view.setUint16(20, 1, true); // PCM
+                view.setUint16(22, 1, true); // Mono
+                view.setUint32(24, sampleRate, true);
+                view.setUint32(28, sampleRate * 2, true);
+                view.setUint16(32, 2, true);
+                view.setUint16(34, 16, true);
+                writeStr(36, 'data');
+                view.setUint32(40, pcmLen, true);
+                for (let i = 0; i < pcmLen; i++) {
+                    view.setUint8(44 + i, binary.charCodeAt(i));
+                }
+                return new Blob([buffer], { type: 'audio/wav' });
+            }
+
+            async function generateAudioWithGeminiTTS(text, geminiKey, voiceName = 'Kore') {
+                const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent?key=${encodeURIComponent(geminiKey)}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        contents: [{ parts: [{ text }] }],
+                        generationConfig: {
+                            responseModalities: ['AUDIO'],
+                            speechConfig: {
+                                voiceConfig: {
+                                    prebuiltVoiceConfig: { voiceName }
+                                }
+                            }
+                        }
+                    })
+                });
+                if (!resp.ok) {
+                    if (resp.status === 429) {
+                        markGeminiTtsExhausted();
+                        throw new Error('Quota audio Gemini épuisé (429)');
+                    }
+                    throw new Error(`Erreur TTS Gemini (${resp.status})`);
+                }
+                const data = await resp.json();
+                const inline = data?.candidates?.[0]?.content?.parts?.[0]?.inlineData;
+                if (!inline || !inline.data) {
+                    throw new Error('Réponse audio Gemini vide');
+                }
+                const rateMatch = (inline.mimeType || '').match(/rate=(\d+)/);
+                const sampleRate = rateMatch ? parseInt(rateMatch[1], 10) : 24000;
+                recordGeminiTtsUsage();
+                return pcmBase64ToWavBlob(inline.data, sampleRate);
+            }
+
             const savedGeminiKey = localStorage.getItem('liseuse_gemini_key') || '';
             geminiApiKeyInput.value = savedGeminiKey;
             const savedUseGemini = localStorage.getItem('liseuse_use_gemini');
@@ -518,6 +604,7 @@
             });
             useGeminiTtsCheckbox.addEventListener('change', () => {
                 localStorage.setItem('liseuse_use_gemini_tts', useGeminiTtsCheckbox.checked ? '1' : '0');
+                if (radioPiper.checked && currentText) startPreparation(false);
             });
 
             // --- IndexedDB pour sauvegarder les audios WAV & la session ---
@@ -591,6 +678,40 @@
             }
 
             // --- Découpage du texte en blocs ---
+            const GEMINI_TTS_MAX_CHARS = 8000;
+            const PHOTO_BATCH_SIZE = 5;
+
+            function splitTextForGeminiTTS(text, maxChars = GEMINI_TTS_MAX_CHARS) {
+                const clean = (text || '').trim();
+                if (!clean) return { chunks: [], offsets: [] };
+                if (clean.length <= maxChars) return { chunks: [clean], offsets: [0] };
+
+                const paragraphs = clean.match(/[^\n]+\n*/g) || [clean];
+                const chunks = [];
+                const offsets = [];
+                let buf = '';
+                let cursor = 0;
+                let bufStart = 0;
+
+                for (const p of paragraphs) {
+                    if (!buf) bufStart = cursor;
+                    if ((buf + p).length > maxChars && buf.trim().length > 0) {
+                        chunks.push(buf.trim());
+                        offsets.push(bufStart);
+                        buf = p;
+                        bufStart = cursor;
+                    } else {
+                        buf += p;
+                    }
+                    cursor += p.length;
+                }
+                if (buf.trim().length > 0) {
+                    chunks.push(buf.trim());
+                    offsets.push(bufStart);
+                }
+                return { chunks, offsets };
+            }
+
             function splitTextIntoChunks(text) {
                 const clean = (text || '').trim();
                 if (!clean) return { chunks: [], offsets: [] };
@@ -699,22 +820,68 @@
             textScrollArea.addEventListener('wheel', onUserScrollActivity, { passive: true });
             textScrollArea.addEventListener('scroll', onUserScrollActivity, { passive: true });
 
-            // --- Préparation Piper (3 étapes + restauration IndexedDB + streaming par blocs) ---
-            async function startPreparation(isInitialRestore = false) {
-                const myGen = ++prepGenerationId;
-                const clean = (currentText || '').trim();
-                if (!clean) {
-                    textChunks = [];
-                    audioBlobs = [];
-                    setButtonProgress(0, false);
-                    setStatus('Aucun texte. Touchez ☰ pour ajouter des photos.');
-                    return;
-                }
+                // Mode Voix Gemini TTS (envoi par gros blocs de ~8 000 caractères max, soit ~5 pages)
+                const geminiKey = geminiApiKeyInput.value.trim();
+                const tryGeminiTts = useGeminiTtsCheckbox.checked && !!geminiKey;
+                if (tryGeminiTts) {
+                    const geminiHash = `gemtts_${simpleHash(clean)}`;
+                    const gemSplit = splitTextForGeminiTTS(clean, GEMINI_TTS_MAX_CHARS);
+                    const totalGem = gemSplit.chunks.length;
+                    const savedGemBlobs = await loadChunksFromDB(geminiHash, totalGem);
+                    if (myGen !== prepGenerationId) return;
 
-                if (radioNative.checked) {
-                    setButtonProgress(100, true);
-                    setStatus('Mode Voix du téléphone prêt.');
-                    return;
+                    const readyGem = savedGemBlobs.filter(Boolean).length;
+                    if (readyGem === totalGem && totalGem > 0) {
+                        currentTextHash = geminiHash;
+                        textChunks = gemSplit.chunks;
+                        chunkCharOffsets = gemSplit.offsets;
+                        audioBlobs = savedGemBlobs;
+                        currentChunkIndex = Math.min(currentChunkIndex, totalGem - 1);
+                        setButtonProgress(100, true);
+                        setStatus(`Audio Gemini restauré depuis la mémoire (${totalGem}/${totalGem} bloc${totalGem > 1 ? 's' : ''}). Touchez Lecture.`);
+                        return;
+                    }
+
+                    const quota = getGeminiTtsQuotaState();
+                    if (quota.remaining > 0 && !(quota.resetAt && quota.resetAt > Date.now())) {
+                        try {
+                            currentTextHash = geminiHash;
+                            textChunks = gemSplit.chunks;
+                            chunkCharOffsets = gemSplit.offsets;
+                            audioBlobs = savedGemBlobs;
+
+                            for (let i = 0; i < totalGem; i++) {
+                                if (myGen !== prepGenerationId) return;
+                                if (audioBlobs[i]) continue;
+
+                                setButtonProgress(Math.round(((i + 0.3) / totalGem) * 100), i > 0);
+                                setStatus(`Génération audio Gemini (lot ${i + 1}/${totalGem})...`);
+                                const wavBlob = await generateAudioWithGeminiTTS(textChunks[i], geminiKey, 'Kore');
+                                if (myGen !== prepGenerationId) return;
+
+                                audioBlobs[i] = wavBlob;
+                                await saveChunkToDB(geminiHash, i, wavBlob);
+                                const doneGem = audioBlobs.filter(Boolean).length;
+                                setButtonProgress(Math.round((doneGem / totalGem) * 100), true);
+                            }
+
+                            currentChunkIndex = 0;
+                            currentChunkTime = 0;
+                            setButtonProgress(100, true);
+                            setStatus(`Audio Gemini prêt (${totalGem}/${totalGem} bloc${totalGem > 1 ? 's' : ''}). Touchez Lecture !`);
+                            return;
+                        } catch (err) {
+                            if (myGen !== prepGenerationId) return;
+                            const readyAfterErr = audioBlobs.filter(Boolean).length;
+                            if (readyAfterErr > 0) {
+                                setStatus(`Gemini Audio (${readyAfterErr}/${totalGem} prêts) : ${err.message}`, true);
+                                return;
+                            }
+                            setStatus(`Gemini Audio : ${err.message} — bascule sur Piper...`, true);
+                        }
+                    } else {
+                        setStatus('Quota audio Gemini épuisé — bascule automatique sur Piper.', true);
+                    }
                 }
 
                 currentTextHash = simpleHash(clean);
@@ -1178,33 +1345,40 @@
                 const extractedParts = [];
                 const geminiKey = geminiApiKeyInput.value.trim();
                 const tryGemini = useGeminiApiCheckbox.checked && !!geminiKey;
+                const totalBatches = Math.ceil(files.length / PHOTO_BATCH_SIZE);
 
                 try {
-                    for (let i = 0; i < files.length; i++) {
-                        setStatus(`Chargement de l'image ${i + 1}/${files.length}...`);
-                        const dataUrl = await fileToCleanJpegDataUrl(files[i]);
-                        let text = '';
+                    for (let b = 0; b < totalBatches; b++) {
+                        const batch = files.slice(b * PHOTO_BATCH_SIZE, (b + 1) * PHOTO_BATCH_SIZE);
+                        const batchLabel = totalBatches > 1 ? `Lot ${b + 1}/${totalBatches} — ` : '';
 
-                        if (tryGemini) {
-                            try {
-                                setStatus(`Analyse Gemini (image ${i + 1}/${files.length})...`);
-                                text = await extractTextWithGemini(dataUrl, geminiKey);
-                            } catch (gemErr) {
-                                setStatus(`Gemini : ${gemErr.message} — bascule sur Tesseract...`, true);
+                        for (let i = 0; i < batch.length; i++) {
+                            const globalIdx = b * PHOTO_BATCH_SIZE + i + 1;
+                            setStatus(`${batchLabel}Chargement de l'image ${i + 1}/${batch.length} (${globalIdx}/${files.length})...`);
+                            const dataUrl = await fileToCleanJpegDataUrl(batch[i]);
+                            let text = '';
+
+                            if (tryGemini) {
+                                try {
+                                    setStatus(`${batchLabel}Analyse Gemini (${i + 1}/${batch.length})...`);
+                                    text = await extractTextWithGemini(dataUrl, geminiKey);
+                                } catch (gemErr) {
+                                    setStatus(`${batchLabel}Gemini : ${gemErr.message} — bascule sur Tesseract...`, true);
+                                    text = await runOptimizedTesseract(
+                                        dataUrl,
+                                        `${batchLabel}Bascule Tesseract (${i + 1}/${batch.length})`
+                                    );
+                                }
+                            } else {
+                                setStatus(`${batchLabel}Analyse Tesseract optimisée (${i + 1}/${batch.length})...`);
                                 text = await runOptimizedTesseract(
                                     dataUrl,
-                                    `Bascule Tesseract (${gemErr.message}) (image ${i + 1}/${files.length})`
+                                    `${batchLabel}Tesseract (${i + 1}/${batch.length})`
                                 );
                             }
-                        } else {
-                            setStatus(`Analyse Tesseract optimisée (image ${i + 1}/${files.length})...`);
-                            text = await runOptimizedTesseract(
-                                dataUrl,
-                                `Tesseract (image ${i + 1}/${files.length})`
-                            );
-                        }
 
-                        if (text) extractedParts.push(text);
+                            if (text) extractedParts.push(text);
+                        }
                     }
 
                     currentText = extractedParts.join('\n\n') || 'Aucun texte détecté.';
