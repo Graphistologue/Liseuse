@@ -78,16 +78,15 @@
             transition: clip-path 0.25s linear;
         }
 
-        /* Zone centrale en ligne horizontale continue (défilement droite -> gauche) */
+        /* Zone centrale en défilement vertical fluide */
         #textScrollArea {
-            display: flex;
-            align-items: center;
-            overflow-x: auto;
-            overflow-y: hidden;
+            overflow-y: auto;
+            overflow-x: hidden;
             -webkit-overflow-scrolling: touch;
+            padding: 1.25rem 1.5rem;
         }
         #textScrollArea::-webkit-scrollbar {
-            height: 8px;
+            width: 8px;
         }
         #textScrollArea::-webkit-scrollbar-track {
             background: #0A0A0A;
@@ -97,10 +96,11 @@
             border-radius: 9999px;
         }
         #readerText {
-            white-space: nowrap;
-            display: inline-block;
-            padding-left: 45vw;
-            padding-right: 45vw;
+            white-space: pre-wrap;
+            word-break: break-word;
+            line-height: 1.45;
+            padding-top: 15%;
+            padding-bottom: 40%;
         }
     </style>
 </head>
@@ -124,9 +124,9 @@
             Initialisation...
         </div>
 
-        <!-- ZONE 2 : TEXTE CONTINU HORIZONTAL (défilement droite -> gauche) -->
+        <!-- ZONE 2 : TEXTE CONTINU VERTICAL (défilement doux) -->
         <section id="textScrollArea" class="h-[34%] w-full border-b-4 border-white bg-[#0A0A0A]">
-            <p id="readerText" class="text-white font-bold leading-none" style="font-size: 42px;">
+            <p id="readerText" class="text-white font-bold" style="font-size: 28px;">
                 Chargement de l'exemple...
             </p>
         </section>
@@ -186,14 +186,12 @@
                 <button id="btnClear" type="button" class="w-full min-h-[52px] px-5 py-3 rounded-2xl bg-[#1A1A1A] hover:bg-[#2A2A2A] text-[#FF6B6B] border border-[#FF6B6B] font-bold text-lg cursor-pointer">Tout effacer</button>
             </div>
 
-            <div class="pt-4 border-t border-[#333333] flex flex-col gap-3">
-                <div class="flex items-center justify-between">
-                    <h3 class="font-bold text-white text-xl">Taille du texte</h3>
-                    <div class="flex gap-2">
-                        <button id="btnFontMinus" type="button" class="px-4 py-2 rounded-lg bg-[#1A1A1A] border border-white font-bold">A-</button>
-                        <button id="btnFontPlus" type="button" class="px-4 py-2 rounded-lg bg-[#1A1A1A] border border-white font-bold">A+</button>
-                    </div>
+            <div class="pt-4 border-t border-[#333333] flex flex-col gap-2">
+                <div class="flex justify-between items-center">
+                    <label for="fontSizeSlider" class="font-bold text-white text-xl">Taille du texte :</label>
+                    <span id="fontSizeValue" class="font-extrabold text-[#FFD600] text-xl">28px</span>
                 </div>
+                <input type="range" id="fontSizeSlider" min="18" max="64" step="2" value="28" class="w-full cursor-pointer">
             </div>
 
             <div class="pt-4 border-t border-[#333333] flex flex-col gap-4">
@@ -238,7 +236,7 @@
                 <input type="password" id="geminiApiKey" placeholder="Clé API Google Gemini (AIza...)" autocomplete="off" class="w-full p-3 rounded-xl bg-black text-white border-2 border-[#666666] text-base focus:border-[#FFD600]">
                 <p class="text-xs text-[#999999]">Activée automatiquement si une clé est enregistrée. En cas de clé vide, quota épuisé ou indisponibilité, Tesseract prend le relais.</p>
 
-                <p class="text-xs text-[#777777] text-center pt-4">v3.5.5-piper — Streaming audio Piper par blocs</p>
+                <p class="text-xs text-[#777777] text-center pt-4">v3.5.6-piper — Défilement vertical + curseur taille du texte</p>
             </div>
         </div>
     </div>
@@ -249,10 +247,10 @@
 
             const SAMPLE_TEXT = [
                 "Bienvenue dans la Liseuse Facile. Cette version conserve exactement la même mise en page épurée à quatre grandes zones et très fort contraste, tout en réunissant votre document en un seul texte continu.",
-                "La zone centrale affiche désormais votre texte sur une seule ligne horizontale qui défile doucement de la droite vers la gauche pendant la lecture. Vous pouvez ajuster la taille des caractères dans le menu Paramètres en haut à gauche.",
+                "La zone centrale affiche désormais votre texte et défile doucement verticalement pendant la lecture afin que vous puissiez suivre votre écoute facilement. Vous pouvez ajuster la taille des caractères dans le menu Paramètres en haut à gauche.",
                 "Le grand bouton Lecture en bas sert aussi de barre de progression verticale : il démarre avec un triangle blanc sur fond noir, puis se remplit de jaune de bas en haut jusqu'à devenir un triangle noir sur fond jaune lorsque le premier bloc audio est prêt.",
                 "Les deux grands boutons -10 s et +10 s vous permettent de reculer ou d'avancer directement dans la lecture audio à tout moment, sans jamais vous soucier des numéros de pages."
-            ].join("  •  ");
+            ].join("\n\n");
 
             const btnOpenMenu = document.getElementById('btnOpenMenu');
             const btnCloseMenu = document.getElementById('btnCloseMenu');
@@ -261,8 +259,8 @@
             const btnGalleryMenu = document.getElementById('btnGalleryMenu');
             const btnSampleText = document.getElementById('btnSampleText');
             const btnClear = document.getElementById('btnClear');
-            const btnFontMinus = document.getElementById('btnFontMinus');
-            const btnFontPlus = document.getElementById('btnFontPlus');
+            const fontSizeSlider = document.getElementById('fontSizeSlider');
+            const fontSizeValue = document.getElementById('fontSizeValue');
             const btnTestVoice = document.getElementById('btnTestVoice');
             const textScrollArea = document.getElementById('textScrollArea');
             const readerText = document.getElementById('readerText');
@@ -292,7 +290,7 @@
             const geminiApiKeyInput = document.getElementById('geminiApiKey');
 
             let currentText = SAMPLE_TEXT;
-            let currentFontSize = 42;
+            let currentFontSize = 28;
             let playbackRate = 1.0;
             let usePiper = true;
             let selectedVoiceURI = '';
@@ -303,8 +301,8 @@
             let currentPositionSec = 0;
             let scrollRafId = null;
             let lastFrameTime = 0;
-            let targetScrollLeft = 0;
-            let smoothedScrollLeft = 0;
+            let targetScrollTop = 0;
+            let smoothedScrollTop = 0;
             let voiceCheckTimer = null;
 
             let sharedAudio = null;
@@ -458,10 +456,10 @@
             function updateScroll() {
                 if (audioDurationEst <= 0) return;
                 const ratio = Math.max(0, Math.min(1, currentPositionSec / audioDurationEst));
-                const maxScroll = Math.max(0, textScrollArea.scrollWidth - textScrollArea.clientWidth);
-                targetScrollLeft = ratio * maxScroll;
-                smoothedScrollLeft = targetScrollLeft;
-                textScrollArea.scrollLeft = targetScrollLeft;
+                const maxScroll = Math.max(0, textScrollArea.scrollHeight - textScrollArea.clientHeight);
+                targetScrollTop = ratio * maxScroll;
+                smoothedScrollTop = targetScrollTop;
+                textScrollArea.scrollTop = targetScrollTop;
             }
 
             function stopScrollLoop() {
@@ -474,7 +472,7 @@
             function startScrollLoop() {
                 stopScrollLoop();
                 lastFrameTime = performance.now();
-                smoothedScrollLeft = textScrollArea.scrollLeft;
+                smoothedScrollTop = textScrollArea.scrollTop;
 
                 const step = (now) => {
                     if (!isPlaying) {
@@ -496,12 +494,12 @@
                     }
 
                     const ratio = audioDurationEst > 0 ? Math.max(0, Math.min(1, currentPositionSec / audioDurationEst)) : 0;
-                    const maxScroll = Math.max(0, textScrollArea.scrollWidth - textScrollArea.clientWidth);
-                    targetScrollLeft = ratio * maxScroll;
+                    const maxScroll = Math.max(0, textScrollArea.scrollHeight - textScrollArea.clientHeight);
+                    targetScrollTop = ratio * maxScroll;
 
-                    const diff = targetScrollLeft - smoothedScrollLeft;
-                    smoothedScrollLeft += diff * Math.min(1, dt * 8);
-                    textScrollArea.scrollLeft = smoothedScrollLeft;
+                    const diff = targetScrollTop - smoothedScrollTop;
+                    smoothedScrollTop += diff * Math.min(1, dt * 6);
+                    textScrollArea.scrollTop = smoothedScrollTop;
 
                     if (currentPositionSec >= audioDurationEst && !isPiperModeActive) {
                         stopSpeech();
@@ -515,7 +513,7 @@
 
             // Découpe le texte en morceaux de ~240 caractères en respectant les phrases
             function splitTextIntoChunks(text, maxLen = 240) {
-                const rawSentences = (text || '').match(/[^.!?•]+[.!?•]*\s*/g) || [text || ''];
+                const rawSentences = (text || '').match(/[^.!?\n]+[.!?\n]*\s*/g) || [text || ''];
                 const chunks = [];
                 let buf = '';
                 let cursor = 0;
@@ -679,9 +677,9 @@
 
             function setDocumentText(text) {
                 stopSpeech();
-                currentText = (text || '').replace(/\s+/g, ' ').trim();
+                currentText = (text || '').trim();
                 readerText.textContent = currentText || "Aucun texte chargé. Ouvrez le menu ☰ pour importer des photos.";
-                textScrollArea.scrollLeft = 0;
+                textScrollArea.scrollTop = 0;
                 currentPositionSec = 0;
                 audioDurationEst = estimateDuration(currentText);
                 if (currentText) {
@@ -959,7 +957,7 @@
                         if (pageText) extractedParts.push(pageText);
                     }
 
-                    const fullText = extractedParts.join('  •  ').replace(/\s+/g, ' ').trim();
+                    const fullText = extractedParts.join('\n\n').trim();
                     if (!fullText) {
                         setStatus("Aucun texte lisible n'a été détecté dans l'image.", true);
                         setPlayProgress(0);
@@ -1031,14 +1029,9 @@
                 settingsModal.classList.add('hidden');
             });
 
-            btnFontMinus.addEventListener('click', () => {
-                currentFontSize = Math.max(20, currentFontSize - 4);
-                readerText.style.fontSize = currentFontSize + 'px';
-                safeSet('liseuse_font_size', currentFontSize);
-                updateScroll();
-            });
-            btnFontPlus.addEventListener('click', () => {
-                currentFontSize = Math.min(96, currentFontSize + 4);
+            fontSizeSlider.addEventListener('input', () => {
+                currentFontSize = parseInt(fontSizeSlider.value, 10) || 28;
+                fontSizeValue.textContent = currentFontSize + 'px';
                 readerText.style.fontSize = currentFontSize + 'px';
                 safeSet('liseuse_font_size', currentFontSize);
                 updateScroll();
@@ -1086,7 +1079,7 @@
             });
 
             // Init
-            currentFontSize = parseInt(safeGet('liseuse_font_size', '42'), 10) || 42;
+            currentFontSize = parseInt(safeGet('liseuse_font_size', '28'), 10) || 28;
             playbackRate = parseFloat(safeGet('liseuse_rate', '1.0')) || 1.0;
             usePiper = safeGet('liseuse_use_piper', '1') !== '0';
             selectedVoiceURI = safeGet('liseuse_voice_uri', '');
@@ -1095,6 +1088,8 @@
             useGeminiApiCheckbox.checked = savedGeminiKey ? safeGet('liseuse_use_gemini', '1') !== '0' : false;
 
             readerText.style.fontSize = currentFontSize + 'px';
+            fontSizeSlider.value = currentFontSize;
+            fontSizeValue.textContent = currentFontSize + 'px';
             rateSlider.value = playbackRate;
             rateValue.textContent = playbackRate.toFixed(2).replace(/\.00$/, '.0') + 'x';
             syncVoiceChoice();
