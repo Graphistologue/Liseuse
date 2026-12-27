@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>LISEUSE — Maquette fidèle à la charte</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        :root {
+            --bg-main: #000000;
+            --text-main: #FFFFFF;
+            --accent-yellow: #FFD600;
+        }
+        html, body {
+            height: 100%;
+            height: 100dvh;
+            margin: 0;
+            padding: 0;
+            background-color: #000000;
+            color: #FFFFFF;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            -webkit-font-smoothing: antialiased;
+            overflow: hidden;
+        }
+        .tap-active:active {
+            transform: scale(0.985);
+            filter: brightness(1.08);
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="h-[100dvh] w-screen flex flex-col items-center justify-center bg-[#0A0A0A] text-white">
+
+    <!-- Barre de navigation de maquette (en dehors du téléphone simulé) -->
+    <div class="w-full max-w-xl bg-black border-b-2 border-[#333333] px-3 py-2 flex items-center justify-between gap-2 shrink-0">
+        <span class="text-xs font-black text-[#FFD600] uppercase tracking-wider">MAQUETTE</span>
+        <div class="flex gap-1.5">
+            <button type="button" onclick="showView('menu')" id="tab-menu" class="px-2.5 py-1.5 text-[11px] font-black uppercase border-2 border-[#FFD600] bg-[#FFD600] text-black cursor-pointer">☰ Menu</button>
+            <button type="button" onclick="showView('library')" id="tab-library" class="px-2.5 py-1.5 text-[11px] font-black uppercase border-2 border-white bg-black text-white cursor-pointer">Livres</button>
+            <button type="button" onclick="showView('book')" id="tab-book" class="px-2.5 py-1.5 text-[11px] font-black uppercase border-2 border-white bg-black text-white cursor-pointer">Perles</button>
+            <button type="button" onclick="showView('reader')" id="tab-reader" class="px-2.5 py-1.5 text-[11px] font-black uppercase border-2 border-white bg-black text-white cursor-pointer">Lecteur</button>
+        </div>
+    </div>
+
+    <!-- Cadre fidèle au site actuel : max-w-xl, border-x-4 border-white/20, plein écran sans arrondis -->
+    <div class="w-full flex-1 max-w-xl mx-auto flex flex-col border-x-0 sm:border-x-4 border-white/20 bg-black overflow-hidden">
+
+        <!-- ========================================================= -->
+        <!-- VUE 0 : MENU BURGER — 3 grands blocs bord à bord          -->
+        <!-- ========================================================= -->
+        <div id="view-menu" class="flex-1 flex flex-col h-full">
+            <header class="h-[11%] min-h-[68px] flex items-center border-b-4 border-white bg-black shrink-0">
+                <button type="button" onclick="showView('reader')" aria-label="Fermer le menu" class="h-full aspect-square flex items-center justify-center border-r-4 border-white text-white hover:bg-[#1A1A1A] tap-active cursor-pointer shrink-0">
+                    <svg class="w-10 h-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="square">
+                        <line x1="5" y1="5" x2="19" y2="19"></line>
+                        <line x1="19" y1="5" x2="5" y2="19"></line>
+                    </svg>
+                </button>
+                <h1 class="flex-1 text-center text-3xl sm:text-4xl font-black tracking-widest uppercase pr-4 select-none">MENU</h1>
+            </header>
+
+            <!-- 3 zones géantes identiques en esprit à la structure du lecteur -->
+            <button type="button" onclick="showView('library')" class="flex-1 w-full flex flex-col items-center justify-center border-b-4 border-white bg-[#FFD600] text-black hover:bg-[#FFE44D] tap-active cursor-pointer px-4">
+                <span class="text-4xl sm:text-5xl font-black uppercase tracking-widest">MES LIVRES</span>
+                <span class="text-base font-extrabold uppercase tracking-wider mt-2 opacity-80">Bibliothèque &amp; marque-pages</span>
+            </button>
+
+            <button type="button" onclick="showView('ergo')" class="flex-1 w-full flex flex-col items-center justify-center border-b-4 border-white bg-[#0A0A0A] text-white hover:bg-[#1A1A1A] tap-active cursor-pointer px-4">
+                <span class="text-4xl sm:text-5xl font-black uppercase tracking-widest">CONFORT</span>
+                <span class="text-base font-bold uppercase tracking-wider mt-2 text-[#FFD600]">Taille du texte &amp; vitesse</span>
+            </button>
+
+            <button type="button" onclick="showView('config')" class="flex-1 w-full flex flex-col items-center justify-center bg-black text-white hover:bg-[#1A1A1A] tap-active cursor-pointer px-4">
+                <span class="text-4xl sm:text-5xl font-black uppercase tracking-widest">CONFIG</span>
+                <span class="text-base font-bold uppercase tracking-wider mt-2 text-white/70">OCR, Gemini, voix &amp; journal</span>
+            </button>
+        </div>
+
+        <!-- ========================================================= -->
+        <!-- VUE 1 : CONFORT DE LECTURE (Ergonomie)                    -->
+        <!-- ========================================================= -->
+        <div id="view-ergo" class="hidden flex-1 flex flex-col h-full">
+            <header class="h-[11%] min-h-[68px] flex items-center border-b-4 border-white bg-black shrink-0">
+                <button type="button" onclick="showView('menu')" class="h-full aspect-square flex items-center justify-center border-r-4 border-white text-white hover:bg-[#1A1A1A] tap-active cursor-pointer shrink-0">
+                    <svg class="w-9 h-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="square"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                </button>
+                <h1 class="flex-1 text-center text-3xl sm:text-4xl font-black tracking-widest uppercase pr-4">CONFORT</h1>
+            </header>
+
+            <div class="flex-1 flex flex-col justify-center bg-[#0A0A0A]">
+                <div class="p-8 border-b-4 border-white flex flex-col gap-5">
+                    <div class="flex justify-between items-baseline">
+                        <span class="text-2xl font-black uppercase tracking-wide">Taille du texte</span>
+                        <span class="text-3xl font-black text-[#FFD600]">28px</span>
+                    </div>
+                    <input type="range" min="18" max="64" value="28" class="w-full h-3 accent-[#FFD600] cursor-pointer">
+                </div>
+                <div class="p-8 flex flex-col gap-5">
+                    <div class="flex justify-between items-baseline">
+                        <span class="text-2xl font-black uppercase tracking-wide">Vitesse</span>
+                        <span class="text-3xl font-black text-[#FFD600]">1.0x</span>
+                    </div>
+                    <input type="range" min="0.7" max="1.5" step="0.05" value="1.0" class="w-full h-3 accent-[#FFD600] cursor-pointer">
+                </div>
+            </div>
+        </div>
+
+        <!-- ========================================================= -->
+        <!-- VUE 2 : CONFIGURATION (OCR, API, Voix, Journal)           -->
+        <!-- ========================================================= -->
+        <div id="view-config" class="hidden flex-1 flex flex-col h-full">
+            <header class="h-[11%] min-h-[68px] flex items-center border-b-4 border-white bg-black shrink-0">
+                <button type="button" onclick="showView('menu')" class="h-full aspect-square flex items-center justify-center border-r-4 border-white text-white hover:bg-[#1A1A1A] tap-active cursor-pointer shrink-0">
+                    <svg class="w-9 h-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="square"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                </button>
+                <h1 class="flex-1 text-center text-3xl sm:text-4xl font-black tracking-widest uppercase pr-4">CONFIG</h1>
+            </header>
+
+            <main class="flex-1 overflow-y-auto no-scrollbar divide-y-4 divide-white bg-[#0A0A0A]">
+                <div class="p-6">
+                    <div class="text-xl font-black text-[#FFD600] uppercase tracking-wider mb-3">Voix de lecture</div>
+                    <div class="text-lg font-extrabold text-white">● PIPER UPMC (LOCALE)</div>
+                    <div class="text-lg font-bold text-white/50 mt-2">○ VOIX DU TÉLÉPHONE</div>
+                </div>
+                <div class="p-6">
+                    <div class="text-xl font-black text-[#FFD600] uppercase tracking-wider mb-3">Lecture photo (OCR)</div>
+                    <div class="text-lg font-extrabold text-white">☑ API GEMINI VISION</div>
+                    <div class="mt-3 p-3 bg-black border-2 border-white text-base font-mono text-white/70">AIza••••••••••••••••</div>
+                </div>
+                <div class="p-6 flex items-center justify-between">
+                    <span class="text-xl font-black uppercase tracking-wider">Journal</span>
+                    <div class="flex gap-2">
+                        <span class="px-4 py-2 bg-[#FFD600] text-black font-black uppercase text-sm">Copier</span>
+                        <span class="px-4 py-2 bg-black border-2 border-white text-white font-black uppercase text-sm">Effacer</span>
+                    </div>
+                </div>
+            </main>
+        </div>
+
+        <!-- ========================================================= -->
+        <!-- VUE 3 : BIBLIOTHÈQUE (Mes Livres) — lignes bord à bord    -->
+        <!-- ========================================================= -->
+        <div id="view-library" class="hidden flex-1 flex flex-col h-full">
+            <header class="h-[11%] min-h-[68px] flex items-center border-b-4 border-white bg-black shrink-0">
+                <button type="button" onclick="showView('menu')" class="h-full aspect-square flex items-center justify-center border-r-4 border-white text-white hover:bg-[#1A1A1A] tap-active cursor-pointer shrink-0">
+                    <svg class="w-9 h-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="square"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                </button>
+                <h1 class="flex-1 text-center text-3xl sm:text-4xl font-black tracking-widest uppercase pr-4">MES LIVRES</h1>
+            </header>
+
+            <main class="flex-1 overflow-y-auto no-scrollbar divide-y-4 divide-white bg-black">
+                <!-- Livre en cours -->
+                <button type="button" onclick="showView('book')" class="w-full p-6 text-left bg-[#0A0A0A] hover:bg-[#1A1A1A] tap-active cursor-pointer flex flex-col gap-3">
+                    <div class="flex items-start justify-between gap-3">
+                        <span class="text-2xl font-black uppercase leading-tight text-white">Les Mémoires d'Outre-Tombe</span>
+                        <span class="px-2 py-1 bg-[#FFD600] text-black font-black text-sm shrink-0">11/14</span>
+                    </div>
+                    <div class="w-full h-3 bg-white/20">
+                        <div class="h-full bg-[#FFD600]" style="width: 78%;"></div>
+                    </div>
+                </button>
+
+                <!-- Deuxième livre -->
+                <button type="button" onclick="showView('book')" class="w-full p-6 text-left bg-black hover:bg-[#1A1A1A] tap-active cursor-pointer flex flex-col gap-3">
+                    <div class="flex items-start justify-between gap-3">
+                        <span class="text-2xl font-black uppercase leading-tight text-white">Revue Histoire — N° 412</span>
+                        <span class="px-2 py-1 border-2 border-white text-white font-black text-sm shrink-0">3/8</span>
+                    </div>
+                    <div class="w-full h-3 bg-white/20">
+                        <div class="h-full bg-white" style="width: 37%;"></div>
+                    </div>
+                </button>
+            </main>
+
+            <button type="button" onclick="showView('book')" class="h-[14%] min-h-[76px] w-full border-t-4 border-white bg-[#FFD600] text-black text-2xl sm:text-3xl font-black uppercase tracking-widest hover:bg-[#FFE44D] tap-active cursor-pointer shrink-0">
+                + Nouveau livre
+            </button>
+        </div>
+
+        <!-- ========================================================= -->
+        <!-- VUE 4 : COLLIER DE PERLES (Blocs d'un livre)              -->
+        <!-- ========================================================= -->
+        <div id="view-book" class="hidden flex-1 flex flex-col h-full">
+            <header class="h-[11%] min-h-[68px] flex items-center border-b-4 border-white bg-black shrink-0">
+                <button type="button" onclick="showView('library')" class="h-full aspect-square flex items-center justify-center border-r-4 border-white text-white hover:bg-[#1A1A1A] tap-active cursor-pointer shrink-0">
+                    <svg class="w-9 h-9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="square"><polyline points="15 18 9 12 15 6"></polyline></svg>
+                </button>
+                <h1 class="flex-1 text-center text-xl sm:text-2xl font-black tracking-wider uppercase pr-4 truncate">OUTRE-TOMBE</h1>
+            </header>
+
+            <main class="flex-1 overflow-y-auto no-scrollbar divide-y-4 divide-white bg-black">
+                <button type="button" onclick="showView('reader')" class="w-full p-5 text-left flex items-center gap-4 bg-[#0A0A0A] hover:bg-[#1A1A1A] cursor-pointer">
+                    <span class="w-10 h-10 shrink-0 bg-[#FFD600] text-black font-black flex items-center justify-center text-lg">1</span>
+                    <div class="flex-1 min-w-0">
+                        <div class="text-lg font-black uppercase text-white truncate">Pages 1 à 3 — Prêt</div>
+                        <div class="text-sm font-bold text-[#FFD600] uppercase">Audio en mémoire</div>
+                    </div>
+                </button>
+                <button type="button" onclick="showView('reader')" class="w-full p-5 text-left flex items-center gap-4 bg-[#1A1A1A] hover:bg-[#222222] cursor-pointer border-l-8 border-[#FFD600]">
+                    <span class="w-10 h-10 shrink-0 bg-[#FFD600] text-black font-black flex items-center justify-center text-lg">2</span>
+                    <div class="flex-1 min-w-0">
+                        <div class="text-lg font-black uppercase text-white truncate">Pages 4 à 6 — En cours</div>
+                        <div class="text-sm font-bold text-[#FFD600] uppercase">Marque-page ici</div>
+                    </div>
+                </button>
+                <button type="button" onclick="showView('reader')" class="w-full p-5 text-left flex items-center gap-4 bg-black hover:bg-[#111111] cursor-pointer">
+                    <span class="w-10 h-10 shrink-0 border-2 border-white text-white font-black flex items-center justify-center text-lg">3</span>
+                    <div class="flex-1 min-w-0">
+                        <div class="text-lg font-black uppercase text-white/70 truncate">Page 7 — À convertir</div>
+                        <div class="text-sm font-bold text-white/40 uppercase">Texte enregistré</div>
+                    </div>
+                </button>
+            </main>
+
+            <button type="button" onclick="showView('reader')" class="h-[14%] min-h-[76px] w-full border-t-4 border-white bg-[#FFD600] text-black text-2xl font-black uppercase tracking-widest hover:bg-[#FFE44D] tap-active cursor-pointer shrink-0">
+                + Ajouter une page
+            </button>
+        </div>
+
+        <!-- ========================================================= -->
+        <!-- VUE 5 : LECTEUR (Aperçu fidèle de la v3.6.5-piper)        -->
+        <!-- ========================================================= -->
+        <div id="view-reader" class="hidden flex-1 flex flex-col h-full">
+            <header class="h-[11%] min-h-[68px] flex items-center border-b-4 border-white bg-black shrink-0">
+                <button type="button" onclick="showView('menu')" class="h-full aspect-square flex items-center justify-center border-r-4 border-white text-white hover:bg-[#1A1A1A] tap-active cursor-pointer shrink-0">
+                    <svg class="w-10 h-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round">
+                        <line x1="3" y1="6" x2="21" y2="6"></line>
+                        <line x1="3" y1="12" x2="21" y2="12"></line>
+                        <line x1="3" y1="18" x2="21" y2="18"></line>
+                    </svg>
+                </button>
+                <h1 class="flex-1 text-center text-3xl sm:text-4xl font-black tracking-widest uppercase pr-4 select-none">LISEUSE</h1>
+            </header>
+
+            <div class="bg-[#141414] border-b border-[#333333] text-[#FFD600] text-[13px] font-bold py-1.5 px-3 text-center truncate">
+                Audio Piper prêt (11/11 blocs). Touchez Lecture.
+            </div>
+
+            <section class="h-[64%] w-full border-b-4 border-white bg-[#0A0A0A] p-6 overflow-hidden">
+                <p class="text-white font-bold text-[28px] leading-[1.48]">
+                    Cette idée de convoquer une assemblée de notables a germé dans l'esprit subtil de ceux qui cherchaient un nouvel équilibre...
+                </p>
+            </section>
+
+            <button type="button" class="h-[25%] w-full bg-[#FFD600] text-black flex items-center justify-center tap-active cursor-pointer shrink-0">
+                <svg class="w-20 h-20 sm:w-24 sm:h-24 ml-2" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+            </button>
+        </div>
+
+    </div>
+
+    <script>
+        function showView(name) {
+            const allViews = ['menu', 'ergo', 'config', 'library', 'book', 'reader'];
+            const tabs = ['menu', 'library', 'book', 'reader'];
+            allViews.forEach(v => {
+                const el = document.getElementById('view-' + v);
+                if (!el) return;
+                const active = (v === name);
+                el.classList.toggle('hidden', !active);
+                el.classList.toggle('flex', active);
+            });
+            tabs.forEach(t => {
+                const tab = document.getElementById('tab-' + t);
+                if (!tab) return;
+                const active = (t === name) || (t === 'menu' && (name === 'ergo' || name === 'config'));
+                tab.className = active
+                    ? 'px-2.5 py-1.5 text-[11px] font-black uppercase border-2 border-[#FFD600] bg-[#FFD600] text-black cursor-pointer'
+                    : 'px-2.5 py-1.5 text-[11px] font-black uppercase border-2 border-white bg-black text-white cursor-pointer';
+            });
+        }
+    </script>
+</body>
+</html>
