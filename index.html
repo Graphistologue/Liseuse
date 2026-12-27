@@ -203,7 +203,7 @@
                     <input id="chkUsePiper" type="checkbox" checked class="w-6 h-6 mt-1 accent-[#FFD600] shrink-0">
                     <div class="flex flex-col gap-1">
                         <span class="font-extrabold text-white text-lg">Voix Piper UPMC (recommandée)</span>
-                        <span class="text-sm text-[#CCCCCC]">Voix naturelle locale, sans crédit ni abonnement.</span>
+                        <span class="text-sm text-[#CCCCCC]">Voix naturelle locale, sans crédit ni abonnement. Démarrage rapide par blocs.</span>
                     </div>
                 </label>
 
@@ -238,7 +238,7 @@
                 <input type="password" id="geminiApiKey" placeholder="Clé API Google Gemini (AIza...)" autocomplete="off" class="w-full p-3 rounded-xl bg-black text-white border-2 border-[#666666] text-base focus:border-[#FFD600]">
                 <p class="text-xs text-[#999999]">Activée automatiquement si une clé est enregistrée. En cas de clé vide, quota épuisé ou indisponibilité, Tesseract prend le relais.</p>
 
-                <p class="text-xs text-[#777777] text-center pt-4">v3.5.4-piper — Historique complet des messages</p>
+                <p class="text-xs text-[#777777] text-center pt-4">v3.5.5-piper — Streaming audio Piper par blocs</p>
             </div>
         </div>
     </div>
@@ -250,7 +250,7 @@
             const SAMPLE_TEXT = [
                 "Bienvenue dans la Liseuse Facile. Cette version conserve exactement la même mise en page épurée à quatre grandes zones et très fort contraste, tout en réunissant votre document en un seul texte continu.",
                 "La zone centrale affiche désormais votre texte sur une seule ligne horizontale qui défile doucement de la droite vers la gauche pendant la lecture. Vous pouvez ajuster la taille des caractères dans le menu Paramètres en haut à gauche.",
-                "Le grand bouton Lecture en bas sert aussi de barre de progression verticale : il démarre avec un triangle blanc sur fond noir, puis se remplit de jaune de bas en haut jusqu'à devenir un triangle noir sur fond jaune lorsque l'audio est prêt.",
+                "Le grand bouton Lecture en bas sert aussi de barre de progression verticale : il démarre avec un triangle blanc sur fond noir, puis se remplit de jaune de bas en haut jusqu'à devenir un triangle noir sur fond jaune lorsque le premier bloc audio est prêt.",
                 "Les deux grands boutons -10 s et +10 s vous permettent de reculer ou d'avancer directement dans la lecture audio à tout moment, sans jamais vous soucier des numéros de pages."
             ].join("  •  ");
 
@@ -308,9 +308,14 @@
             let voiceCheckTimer = null;
 
             let sharedAudio = null;
-            let currentAudioUrl = null;
             let piperTtsModule = null;
+            let piperSession = null;
             let prepRunId = 0;
+
+            // Streaming audio Piper par blocs
+            let piperChunks = []; // [{ text, startChar, endChar, url, duration, size }]
+            let currentChunkIndex = 0;
+            let isPiperModeActive = false;
 
             const logHistory = [];
             const MAX_LOG_ENTRIES = 60;
@@ -327,15 +332,27 @@
                     startScrollLoop();
                 });
                 sharedAudio.addEventListener('pause', () => {
-                    if (isPlaying && sharedAudio && sharedAudio.currentTime < (sharedAudio.duration || audioDurationEst) - 0.1) {
+                    if (isPlaying && sharedAudio && !sharedAudio.ended && sharedAudio.currentTime < (sharedAudio.duration || 9999) - 0.1) {
                         isPlaying = false;
                         stopScrollLoop();
                         updatePlayIcons();
                     }
                 });
                 sharedAudio.addEventListener('ended', () => {
+                    if (isPiperModeActive && piperChunks.length > 0) {
+                        if (currentChunkIndex < piperChunks.length - 1) {
+                            const nextIdx = currentChunkIndex + 1;
+                            if (piperChunks[nextIdx].url) {
+                                playPiperChunk(nextIdx, 0);
+                            } else {
+                                setStatus(`Préparation du bloc ${nextIdx + 1}/${piperChunks.length}...`);
+                                waitForChunkAndPlay(nextIdx, prepRunId);
+                            }
+                            return;
+                        }
+                    }
                     isPlaying = false;
-                    currentPositionSec = sharedAudio.duration || audioDurationEst;
+                    currentPositionSec = audioDurationEst;
                     stopScrollLoop();
                     updateScroll();
                     updatePlayIcons();
@@ -467,9 +484,13 @@
                     const dt = Math.min(0.1, (now - lastFrameTime) / 1000);
                     lastFrameTime = now;
 
-                    if (sharedAudio && currentAudioUrl && !sharedAudio.paused && sharedAudio.duration > 0) {
-                        audioDurationEst = sharedAudio.duration;
-                        currentPositionSec = sharedAudio.currentTime;
+                    if (isPiperModeActive && sharedAudio && !sharedAudio.paused && piperChunks[currentChunkIndex]) {
+                        const chunk = piperChunks[currentChunkIndex];
+                        const dur = sharedAudio.duration || chunk.duration || 1;
+                        const localRatio = Math.max(0, Math.min(1, sharedAudio.currentTime / dur));
+                        const charPos = chunk.startChar + localRatio * (chunk.endChar - chunk.startChar);
+                        const globalRatio = currentText.length > 0 ? charPos / currentText.length : 0;
+                        currentPositionSec = globalRatio * audioDurationEst;
                     } else {
                         currentPositionSec = Math.min(audioDurationEst, currentPositionSec + dt);
                     }
@@ -482,7 +503,7 @@
                     smoothedScrollLeft += diff * Math.min(1, dt * 8);
                     textScrollArea.scrollLeft = smoothedScrollLeft;
 
-                    if (currentPositionSec >= audioDurationEst && (!sharedAudio || !currentAudioUrl)) {
+                    if (currentPositionSec >= audioDurationEst && !isPiperModeActive) {
                         stopSpeech();
                         return;
                     }
@@ -492,14 +513,75 @@
                 scrollRafId = requestAnimationFrame(step);
             }
 
+            // Découpe le texte en morceaux de ~240 caractères en respectant les phrases
+            function splitTextIntoChunks(text, maxLen = 240) {
+                const rawSentences = (text || '').match(/[^.!?•]+[.!?•]*\s*/g) || [text || ''];
+                const chunks = [];
+                let buf = '';
+                let cursor = 0;
+
+                for (const s of rawSentences) {
+                    if (buf && (buf.length + s.length) > maxLen) {
+                        const trimmed = buf.trim();
+                        if (trimmed) {
+                            chunks.push({ text: trimmed, startChar: cursor, endChar: cursor + buf.length, url: null, duration: 0, size: 0 });
+                        }
+                        cursor += buf.length;
+                        buf = s;
+                    } else {
+                        buf += s;
+                    }
+                }
+                if (buf.trim()) {
+                    chunks.push({ text: buf.trim(), startChar: cursor, endChar: cursor + buf.length, url: null, duration: 0, size: 0 });
+                }
+                return chunks.length ? chunks : [{ text: (text || '').trim(), startChar: 0, endChar: (text || '').length, url: null, duration: 0, size: 0 }];
+            }
+
             function clearCurrentAudio() {
                 if (sharedAudio) {
                     try { sharedAudio.pause(); } catch (e) {}
                 }
-                if (currentAudioUrl) {
-                    try { URL.revokeObjectURL(currentAudioUrl); } catch (e) {}
-                    currentAudioUrl = null;
+                for (const c of piperChunks) {
+                    if (c.url) {
+                        try { URL.revokeObjectURL(c.url); } catch (e) {}
+                    }
                 }
+                piperChunks = [];
+                currentChunkIndex = 0;
+                isPiperModeActive = false;
+            }
+
+            function waitForChunkAndPlay(idx, myRunId) {
+                const check = () => {
+                    if (myRunId !== prepRunId || !isPlaying) return;
+                    if (piperChunks[idx] && piperChunks[idx].url) {
+                        playPiperChunk(idx, 0);
+                    } else {
+                        setTimeout(check, 200);
+                    }
+                };
+                check();
+            }
+
+            function playPiperChunk(idx, offsetSec = 0) {
+                const chunk = piperChunks[idx];
+                if (!chunk || !chunk.url || !sharedAudio) return;
+                currentChunkIndex = idx;
+                isPiperModeActive = true;
+                sharedAudio.src = chunk.url;
+                sharedAudio.playbackRate = playbackRate;
+                sharedAudio.currentTime = Math.max(0, offsetSec || 0);
+                const p = sharedAudio.play();
+                if (p && typeof p.catch === 'function') {
+                    p.catch((playErr) => {
+                        setStatus(`Lecture Piper bloquée (${playErr && playErr.name ? playErr.name : 'erreur'}). Retouchez Lecture.`, true);
+                    });
+                }
+                isPlaying = true;
+                updatePlayIcons();
+                startScrollLoop();
+                setStatus(`Lecture audio Piper (bloc ${idx + 1}/${piperChunks.length}).`);
             }
 
             async function startPreparation() {
@@ -526,7 +608,7 @@
                     let downloadStarted = false;
                     let installNotified = false;
 
-                    const session = new piperTtsModule.TtsSession({
+                    piperSession = new piperTtsModule.TtsSession({
                         voiceId: PIPER_VOICE_ID,
                         progress: (progress) => {
                             if (myRunId !== prepRunId) return;
@@ -555,26 +637,40 @@
                         setStatus("2/3 — Voix déjà en cache : chargement en mémoire...");
                     }
 
-                    setPlayProgress(82);
-                    setStatus("3/3 — Génération audio de votre texte...");
-                    const wavBlob = await session.predict(currentText);
+                    piperChunks = splitTextIntoChunks(currentText, 240);
+                    isPiperModeActive = true;
 
-                    if (myRunId !== prepRunId) return;
-                    if (!wavBlob) throw new Error("Fichier audio vide.");
+                    for (let i = 0; i < piperChunks.length; i++) {
+                        if (myRunId !== prepRunId) return;
+                        if (i === 0) {
+                            setPlayProgress(82);
+                            setStatus(`3/3 — Génération rapide du bloc 1/${piperChunks.length}...`);
+                        }
 
-                    currentAudioUrl = URL.createObjectURL(wavBlob);
-                    if (sharedAudio) {
-                        sharedAudio.src = currentAudioUrl;
-                        sharedAudio.playbackRate = playbackRate;
-                        sharedAudio.load();
+                        const wavBlob = await piperSession.predict(piperChunks[i].text);
+                        if (myRunId !== prepRunId) return;
+                        if (!wavBlob) throw new Error(`Bloc audio ${i + 1} vide.`);
+
+                        piperChunks[i].url = URL.createObjectURL(wavBlob);
+                        piperChunks[i].size = wavBlob.size;
+
+                        if (i === 0) {
+                            isPrepared = true;
+                            setPlayProgress(100);
+                            setStatus(`Prêt ! Bloc 1/${piperChunks.length} généré (${Math.round(wavBlob.size / 1024)} Ko). Touchez Lecture.`);
+                        } else if (!isPlaying) {
+                            setStatus(`Blocs prêts : ${i + 1}/${piperChunks.length}. Touchez Lecture.`);
+                        }
                     }
 
-                    isPrepared = true;
-                    setPlayProgress(100);
-                    setStatus(`Audio Piper prêt (${Math.round(wavBlob.size / 1024)} Ko). Touchez Lecture.`);
+                    if (myRunId === prepRunId && !isPlaying) {
+                        const totalKb = Math.round(piperChunks.reduce((acc, c) => acc + c.size, 0) / 1024);
+                        setStatus(`Audio Piper complet prêt (${piperChunks.length} blocs, ${totalKb} Ko).`);
+                    }
                 } catch (err) {
                     if (myRunId !== prepRunId) return;
                     console.error('Piper error:', err);
+                    isPiperModeActive = false;
                     isPrepared = true;
                     setPlayProgress(100);
                     setStatus(`Piper indisponible (${err && err.message ? err.message : 'erreur'}). Repli sur voix du téléphone.`, true);
@@ -689,24 +785,22 @@
                 stopScrollLoop();
                 currentPositionSec = Math.max(0, Math.min(audioDurationEst, posSec || 0));
 
-                if (usePiper && sharedAudio && currentAudioUrl) {
-                    try {
+                if (usePiper && isPiperModeActive && piperChunks.length > 0 && piperChunks[0].url) {
+                    const targetChunk = piperChunks[currentChunkIndex];
+                    if (targetChunk && targetChunk.url && sharedAudio && sharedAudio.src === targetChunk.url) {
                         sharedAudio.playbackRate = playbackRate;
-                        sharedAudio.currentTime = Math.min(currentPositionSec, sharedAudio.duration || currentPositionSec);
                         const p = sharedAudio.play();
                         if (p && typeof p.catch === 'function') {
-                            p.catch((playErr) => {
-                                setStatus(`Lecture Piper bloquée (${playErr && playErr.name ? playErr.name : 'erreur'}). Retouchez Lecture.`, true);
-                            });
+                            p.catch(() => {});
                         }
                         isPlaying = true;
                         updatePlayIcons();
                         startScrollLoop();
-                        setStatus("Lecture audio Piper en cours.");
+                        setStatus(`Reprise audio Piper (bloc ${currentChunkIndex + 1}/${piperChunks.length}).`);
                         return;
-                    } catch (e) {
-                        setStatus(`Erreur lecteur Piper : ${e && e.message ? e.message : 'inconnue'}.`, true);
                     }
+                    playPiperChunk(currentChunkIndex, 0);
+                    return;
                 }
 
                 isPlaying = true;
@@ -727,7 +821,7 @@
                     return;
                 }
                 if (!isPrepared) {
-                    setStatus("Préparation audio en cours...");
+                    setStatus("Préparation du premier bloc audio...");
                     return;
                 }
                 if (isPlaying) {
@@ -736,12 +830,12 @@
                 } else {
                     if (currentPositionSec >= audioDurationEst - 0.5) {
                         currentPositionSec = 0;
+                        currentChunkIndex = 0;
                     }
                     startSpeechFrom(currentPositionSec);
                 }
             });
 
-            // Convertit un File image en Data URL JPEG propre en mémoire (évite File could not be read! Code=0 sur mobile)
             function loadImageAsDataUrl(file) {
                 return new Promise((resolve, reject) => {
                     const objUrl = URL.createObjectURL(file);
@@ -883,11 +977,12 @@
 
             btnRewind10.addEventListener('click', () => {
                 if (!currentText) return;
-                if (usePiper && sharedAudio && currentAudioUrl) {
-                    const nextTime = Math.max(0, sharedAudio.currentTime - 10);
-                    sharedAudio.currentTime = nextTime;
-                    currentPositionSec = nextTime;
-                    updateScroll();
+                if (usePiper && isPiperModeActive && sharedAudio && piperChunks[currentChunkIndex]) {
+                    if (sharedAudio.currentTime < 3 && currentChunkIndex > 0 && piperChunks[currentChunkIndex - 1].url) {
+                        playPiperChunk(currentChunkIndex - 1, 0);
+                        return;
+                    }
+                    sharedAudio.currentTime = Math.max(0, sharedAudio.currentTime - 10);
                     return;
                 }
                 currentPositionSec = Math.max(0, currentPositionSec - 10);
@@ -897,12 +992,13 @@
 
             btnForward10.addEventListener('click', () => {
                 if (!currentText) return;
-                if (usePiper && sharedAudio && currentAudioUrl) {
-                    const dur = sharedAudio.duration || audioDurationEst;
-                    const nextTime = Math.min(dur, sharedAudio.currentTime + 10);
-                    sharedAudio.currentTime = nextTime;
-                    currentPositionSec = nextTime;
-                    updateScroll();
+                if (usePiper && isPiperModeActive && sharedAudio && piperChunks[currentChunkIndex]) {
+                    const dur = sharedAudio.duration || 0;
+                    if (sharedAudio.currentTime + 10 >= dur && currentChunkIndex < piperChunks.length - 1 && piperChunks[currentChunkIndex + 1].url) {
+                        playPiperChunk(currentChunkIndex + 1, 0);
+                        return;
+                    }
+                    sharedAudio.currentTime = Math.min(dur, sharedAudio.currentTime + 10);
                     return;
                 }
                 currentPositionSec = Math.min(audioDurationEst, currentPositionSec + 10);
