@@ -233,7 +233,7 @@
                 <input type="password" id="geminiApiKey" placeholder="Clé API Google Gemini (AIza...)" autocomplete="off" class="w-full p-3 rounded-xl bg-black text-white border-2 border-[#666666] text-base focus:border-[#FFD600]">
                 <p class="text-sm text-[#AAAAAA]">Activée automatiquement si une clé est enregistrée. En cas de clé vide, quota épuisé ou indisponibilité, Tesseract prend le relais.</p>
 
-                <p class="text-xs text-[#777777] text-center pt-4">v3.6.1-piper — Interface épurée à 3 zones (défilement tactile)</p>
+                <p class="text-xs text-[#777777] text-center pt-4">v3.6.2-piper — Défilement vertical fluide 60fps</p>
             </div>
         </div>
     </div>
@@ -305,11 +305,32 @@
             let userScrollTimer = null;
             let ignoreScrollUntil = 0;
             let savePosTimer = null;
+            let targetScrollTop = 0;
+            let scrollRafId = null;
+            // --- Synchronisation du défilement vertical (fluide 60fps) ---
+            function startSmoothScrollLoop() {
+                if (scrollRafId) return;
+                const step = () => {
+                    if (!isUserScrolling && isSpeaking && !isPaused) {
+                        const current = textScrollArea.scrollTop;
+                        const diff = targetScrollTop - current;
+                        if (Math.abs(diff) > 0.35) {
+                            ignoreScrollUntil = Date.now() + 80;
+                            textScrollArea.scrollTop = current + diff * 0.14;
+                        }
+                        scrollRafId = requestAnimationFrame(step);
+                    } else {
+                        scrollRafId = null;
+                    }
+                };
+                scrollRafId = requestAnimationFrame(step);
+            }
 
-            // --- Journal horodaté ---
-            function formatTimeNow() {
-                const d = new Date();
-                return d.toTimeString().slice(0, 8);
+            function syncScrollToProgress(fraction) {
+                if (isUserScrolling) return;
+                const maxScroll = Math.max(0, textScrollArea.scrollHeight - textScrollArea.clientHeight);
+                targetScrollTop = Math.max(0, Math.min(maxScroll, maxScroll * fraction));
+                startSmoothScrollLoop();
             }
 
             function renderLog() {
@@ -571,131 +592,9 @@
             function onUserScrollStart() {
                 isUserScrolling = true;
                 clearTimeout(userScrollTimer);
-            }
-
-            textScrollArea.addEventListener('touchstart', onUserScrollStart, { passive: true });
-            textScrollArea.addEventListener('pointerdown', onUserScrollStart, { passive: true });
-            textScrollArea.addEventListener('wheel', onUserScrollStart, { passive: true });
-
-            textScrollArea.addEventListener('scroll', () => {
-                if (Date.now() < ignoreScrollUntil) return;
-                isUserScrolling = true;
-                clearTimeout(userScrollTimer);
-                userScrollTimer = setTimeout(() => {
-                    isUserScrolling = false;
-                    const maxScroll = Math.max(1, textScrollArea.scrollHeight - textScrollArea.clientHeight);
-                    seekByScrollRatio(textScrollArea.scrollTop / maxScroll);
-                }, 260);
-            }, { passive: true });
-
-            // --- Chargement & Génération Piper ---
-            async function ensurePiperLoaded(myGenId) {
-                if (piperSession && piperModelLoaded) {
-                    setStatus('2/3 — Voix déjà en cache : chargement en mémoire...');
-                    return true;
-                }
-                setStatus('1/3 — Installation du moteur Piper en mémoire...');
-                setButtonProgress(12, false);
-                if (!piperModule) {
-                    piperModule = await import('https://cdn.jsdelivr.net/npm/@mintplex-labs/piper-tts-web@1.0.4/+esm');
-                }
-                if (myGenId !== prepGenerationId) return false;
-
-                let sawDownload = false;
-                const session = new piperModule.TtsSession({
-                    voiceId: PIPER_VOICE_ID,
-                    progress: (p) => {
-                        if (myGenId !== prepGenerationId) return;
-                        if (p && typeof p.loaded === 'number' && typeof p.total === 'number' && p.total > 0) {
-                            sawDownload = true;
-                            const pct = Math.round((p.loaded / p.total) * 100);
-                            setStatus(`1/3 — Téléchargement de la voix Piper : ${pct} %`, false, 'piper_dl');
-                            setButtonProgress(12 + (pct * 0.53), false);
-                        }
-                    }
-                });
-                piperSession = session;
-                piperModelLoaded = true;
-                if (!sawDownload) {
-                    setStatus('2/3 — Voix déjà en cache : chargement en mémoire...');
-                } else {
-                    setStatus('2/3 — Installation du moteur Piper en mémoire...');
-                }
-                setButtonProgress(75, false);
-                return true;
-            }
-
-            async function startPreparation(restoreOnly = false) {
-                const myGenId = ++prepGenerationId;
-                stopPlayback(false);
-
-                const { chunks, offsets } = splitTextIntoChunks(currentText);
-                textChunks = chunks;
-                chunkCharOffsets = offsets;
-                currentTextHash = simpleHash(currentText);
-
-                if (chunks.length === 0) {
-                    setStatus('Aucun texte chargé. Touchez ☰ pour ajouter une photo.');
-                    setButtonProgress(0, false);
-                    return;
-                }
-
-                // Tenter de restaurer depuis IndexedDB
-                const cached = await loadChunksFromDB(currentTextHash, chunks.length);
-                if (myGenId !== prepGenerationId) return;
-                audioBlobs = cached;
-                const readyCount = audioBlobs.filter(Boolean).length;
-
-                if (readyCount === chunks.length) {
-                    setButtonProgress(100, true);
-                    setStatus(`Audio Piper restauré depuis la mémoire (${readyCount}/${chunks.length} blocs). Touchez Lecture pour reprendre.`);
-                    return;
-                }
-
-                if (readyCount > 0) {
-                    setButtonProgress(100, true);
-                    setStatus(`${readyCount}/${chunks.length} blocs déjà prêts. Poursuite en arrière-plan...`);
-                } else if (restoreOnly) {
-                    setButtonProgress(0, false);
-                }
-
-                if (radioNative.checked) {
-                    setButtonProgress(100, true);
-                    setStatus('Voix du téléphone prête. Touchez Lecture.');
-                    return;
-                }
-
-                try {
-                    const ok = await ensurePiperLoaded(myGenId);
-                    if (!ok || myGenId !== prepGenerationId) return;
-
-                    for (let i = 0; i < chunks.length; i++) {
-                        if (myGenId !== prepGenerationId) return;
-                        if (audioBlobs[i]) continue;
-
-                        if (i === 0) {
-                            setStatus('3/3 — Génération audio de votre texte...');
-                            setButtonProgress(82, false);
-                        }
-                        const blob = await piperSession.predict(chunks[i]);
-                        if (myGenId !== prepGenerationId) return;
-
-                        audioBlobs[i] = blob;
-                        saveChunkToDB(currentTextHash, i, blob);
-
-                        const done = audioBlobs.filter(Boolean).length;
-                        if (done === 1) {
-                            setButtonProgress(100, true);
-                            setStatus(`Bloc 1/${chunks.length} prêt ! Touchez Lecture (les suivants arrivent en fond).`);
-                        } else if (done === chunks.length) {
-                            setButtonProgress(100, true);
-                            setStatus(`Audio Piper complet prêt (${done}/${chunks.length} blocs).`);
-                        }
-                    }
-                } catch (err) {
-                    if (myGenId !== prepGenerationId) return;
-                    setStatus(`Erreur Piper : ${err.message || err}`, true);
-                    setButtonProgress(0, false);
+                if (scrollRafId) {
+                    cancelAnimationFrame(scrollRafId);
+                    scrollRafId = null;
                 }
             }
 
