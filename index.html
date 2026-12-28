@@ -174,8 +174,8 @@
 
     <!-- ÉCRAN PRINCIPAL : MODE LISEUSE -->
     <div class="w-full h-full max-w-xl mx-auto flex flex-col border-x-0 sm:border-x-4 border-white/20">
-        <!-- EN-TÊTE JAUNE : LOGO + LISEUSE à gauche, BURGER à droite -->
-        <header class="h-[11%] min-h-[68px] flex items-center justify-between border-b-4 border-black bg-[#FFD600] text-black shrink-0">
+        <!-- EN-TÊTE JAUNE UNIQUE PARTAGÉ : LOGO + LISEUSE + VERSION à gauche, BURGER / CROIX à droite -->
+        <header class="relative z-[60] h-[11%] min-h-[68px] flex items-center justify-between border-b-4 border-black bg-[#FFD600] text-black shrink-0">
             <div class="flex items-center justify-start gap-2.5 pl-3 select-none">
                 <svg class="w-14 h-14 sm:w-16 sm:h-16 shrink-0" viewBox="170 280 960 760" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
                     <g transform="translate(0,1301.25) scale(0.075,-0.075)" fill="#000000" stroke="none">
@@ -184,48 +184,50 @@
                     </g>
                 </svg>
                 <h1 class="text-3xl sm:text-4xl font-black tracking-widest uppercase">LISEUSE</h1>
+                <span class="text-xs font-extrabold tracking-normal opacity-75 self-end mb-1.5">v3.9.0</span>
             </div>
-            <button id="btnOpenMenu" type="button" aria-label="Ouvrir la gestion des audios et les paramètres" class="h-full aspect-square flex items-center justify-center border-l-4 border-black text-black hover:bg-[#FFE44D] tap-active cursor-pointer shrink-0">
-                <svg class="w-10 h-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round">
+            <button id="btnToggleMenu" type="button" aria-label="Ouvrir la gestion des audios et les paramètres" aria-expanded="false" class="h-full aspect-square flex items-center justify-center border-l-4 border-black text-black hover:bg-[#FFE44D] tap-active cursor-pointer shrink-0">
+                <svg id="iconMenuBurger" class="w-10 h-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round">
                     <line x1="3" y1="6" x2="21" y2="6"></line>
                     <line x1="3" y1="12" x2="21" y2="12"></line>
                     <line x1="3" y1="18" x2="21" y2="18"></line>
                 </svg>
+                <svg id="iconMenuClose" class="hidden w-10 h-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round">
+                    <line x1="5" y1="5" x2="19" y2="19"></line>
+                    <line x1="19" y1="5" x2="5" y2="19"></line>
+                </svg>
             </button>
         </header>
 
-        <!-- Bandeau d'état en temps réel -->
-        <div id="liveBanner" role="status" aria-live="polite">Initialisation...</div>
+        <!-- ZONE DE CONTENU PARTAGÉE (Liseuse en dessous, Menu plein écran juste sous l'en-tête) -->
+        <div class="relative flex-1 flex flex-col overflow-hidden w-full">
+            <!-- Bandeau d'état en temps réel -->
+            <div id="liveBanner" role="status" aria-live="polite">Initialisation...</div>
 
-        <!-- ZONE TEXTE CONTINU VERTICAL -->
-        <section id="textScrollArea" class="h-[64%] w-full border-b-4 border-white bg-[#0A0A0A]">
-            <p id="readerText" class="text-white font-bold" style="font-size: 28px;">
-                Chargement de l'exemple...
-            </p>
-        </section>
+            <!-- ZONE TEXTE CONTINU VERTICAL -->
+            <section id="textScrollArea" class="flex-1 w-full border-b-4 border-white bg-[#0A0A0A]">
+                <p id="readerText" class="text-white font-bold" style="font-size: 28px;">
+                    Chargement de l'exemple...
+                </p>
+            </section>
 
-        <!-- GRAND BOUTON LECTURE / PAUSE -->
-        <button id="btnPlayPause" type="button" data-ready="false" aria-label="Lire ou mettre en pause" class="h-[25%] w-full tap-active cursor-pointer shrink-0">
-            <div id="playFillBar"></div>
-            <div id="playIconLayer">
-                <svg id="iconPlay" class="w-20 h-20 sm:w-24 sm:h-24 ml-2" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
-                <svg id="iconPause" class="hidden w-20 h-20 sm:w-24 sm:h-24" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
-            </div>
-        </button>
-    </div>
+            <!-- GRAND BOUTON LECTURE / PAUSE -->
+            <button id="btnPlayPause" type="button" data-ready="false" aria-label="Lire ou mettre en pause" class="h-[28%] w-full tap-active cursor-pointer shrink-0">
+                <div id="playFillBar"></div>
+                <div id="playIconLayer">
+                    <svg id="iconPlay" class="w-20 h-20 sm:w-24 sm:h-24 ml-2" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                    <svg id="iconPause" class="hidden w-20 h-20 sm:w-24 sm:h-24" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+                </div>
+            </button>
 
-    <!-- MENU PLEIN ÉCRAN À SLIDES HORIZONTALES -->
-    <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-black flex flex-col max-w-xl mx-auto w-full" role="dialog" aria-modal="true" aria-label="Gestion des audios, paramètres et débogage">
-        <!-- En-tête jaune identique avec croix X à droite -->
-        <header class="h-[11%] min-h-[68px] flex items-center justify-between border-b-4 border-black bg-[#FFD600] text-black shrink-0">
-            <div class="flex items-center justify-start gap-2.5 pl-3 select-none">
-                <svg class="w-14 h-14 sm:w-16 sm:h-16 shrink-0" viewBox="170 280 960 760" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
-                    <g transform="translate(0,1301.25) scale(0.075,-0.075)" fill="#000000" stroke="none">
-                        <path d="M6885 13105 c-317 -51 -572 -150 -913 -352 -350 -208 -675 -467 -1055 -842 -370 -365 -648 -678 -1202 -1356 -314 -385 -438 -528 -590 -683 -281 -288 -509 -459 -795 -596 -113 -54 -268 -106 -316 -106 -23 0 -43 -24 -31 -36 8 -8 294 44 416 76 251 66 556 216 805 394 304 219 520 439 1031 1051 759 910 1236 1371 1801 1742 427 280 810 409 1154 390 233 -14 383 -64 684 -231 411 -228 553 -274 813 -263 210 8 345 54 612 206 419 238 561 286 851 285 260 0 460 -50 738 -184 227 -110 420 -232 662 -420 221 -172 349 -288 651 -590 386 -386 671 -708 1151 -1302 581 -720 650 -803 879 -1053 177 -194 387 -399 532 -519 59 -49 107 -94 106 -100 0 -6 -19 -26 -42 -44 -87 -69 -301 -278 -396 -386 -152 -174 -339 -407 -561 -701 -782 -1038 -1319 -1611 -1962 -2096 -797 -600 -1663 -938 -2688 -1048 -846 -92 -1781 31 -2560 334 -787 307 -1502 803 -2164 1501 -331 349 -593 664 -961 1158 -143 192 -360 482 -483 646 -132 178 -225 311 -228 329 -9 42 13 89 50 109 29 16 153 17 1746 20 943 1 1725 0 1737 -3 18 -4 22 -15 28 -67 84 -758 579 -1457 1270 -1793 219 -107 381 -159 640 -206 175 -32 527 -32 700 -1 260 48 419 99 640 207 159 77 274 149 412 257 481 377 800 941 861 1523 7 70 7 70 202 77 1075 39 2015 91 2570 144 239 22 251 24 248 43 -2 12 -27 18 -113 28 -226 25 -633 59 -940 78 -153 10 -908 43 -1350 60 -231 9 -463 19 -515 23 -95 7 -95 7 -103 77 -25 230 -102 490 -211 712 -127 259 -229 404 -418 599 -357 367 -778 585 -1295 671 -151 25 -502 25 -663 0 -561 -87 -1042 -354 -1407 -781 -124 -146 -216 -285 -307 -469 -117 -237 -174 -422 -210 -686 -9 -62 -19 -117 -22 -122 -3 -5 -743 -9 -1742 -9 -1894 0 -1787 3 -1904 -56 -64 -33 -154 -122 -190 -190 -73 -136 -76 -300 -7 -437 12 -23 72 -109 133 -192 62 -82 260 -347 440 -587 364 -487 695 -907 897 -1133 162 -182 566 -588 744 -746 289 -257 614 -495 935 -686 191 -113 618 -328 795 -401 1127 -458 2464 -535 3690 -213 187 49 512 166 785 282 208 89 603 301 835 449 704 448 1408 1143 2142 2110 257 339 529 692 598 775 204 247 424 465 593 588 46 34 102 76 125 92 105 77 105 257 0 329 -205 141 -399 306 -607 518 -239 243 -442 480 -995 1163 -553 684 -770 933 -1134 1304 -541 550 -986 895 -1450 1121 -219 107 -419 173 -635 212 -115 20 -453 17 -563 -5 -212 -43 -407 -125 -702 -297 -194 -113 -267 -146 -373 -166 -204 -39 -358 -2 -622 146 -310 175 -546 276 -740 316 -109 22 -420 27 -535 9z m1972 -2590 c444 -59 801 -228 1112 -529 593 -576 757 -1435 410 -2156 -105 -217 -207 -366 -364 -529 -279 -289 -613 -473 -1010 -558 -119 -25 -149 -27 -350 -28 -228 0 -269 4 -456 51 -205 51 -416 143 -589 260 -290 194 -535 476 -686 789 -85 178 -122 292 -161 505 -25 135 -25 475 1 615 43 236 133 477 244 654 170 272 353 460 617 634 361 238 817 346 1232 292z"/>
-                        <path d="M8535 9810 c-216 -25 -430 -108 -596 -230 -83 -62 -232 -216 -287 -297 -205 -301 -257 -681 -142 -1025 128 -382 457 -695 830 -791 209 -54 391 -56 600 -6 516 123 900 617 900 1157 0 546 -375 1029 -903 1162 -127 32 -285 44 -402 30z m-148 -511 c76 -36 134 -100 164 -178 30 -79 24 -194 -14 -268 -32 -63 -95 -125 -157 -156 -37 -18 -62 -22 -140 -22 -84 0 -101 3 -148 28 -134 70 -207 213 -181 354 41 224 271 341 476 242z"/>
+            <!-- MENU À SLIDES HORIZONTALES (sous l'en-tête unique) -->
+            <div id="settingsModal" class="hidden absolute inset-0 z-50 bg-black flex flex-col w-full" role="dialog" aria-modal="true" aria-label="Gestion des audios, paramètres et débogage">
+                <!-- Barre de navigation des slides (flèches jaunes + points) -->
+                <nav class="flex items-center justify-between px-4 py-3 bg-black border-b-2 border-[#FFD600] shrink-0" aria-label="Navigation entre les panneaux">
                     </g>
                 </svg>
                 <span class="text-3xl sm:text-4xl font-black tracking-widest uppercase">LISEUSE</span>
+                <span class="text-xs font-extrabold tracking-normal opacity-75 self-end mb-1.5">v3.9.0</span>
             </div>
             <button id="btnCloseMenu" type="button" aria-label="Fermer le menu" class="h-full aspect-square flex items-center justify-center border-l-4 border-black text-black hover:bg-[#FFE44D] tap-active cursor-pointer shrink-0">
                 <svg class="w-10 h-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round">
@@ -394,6 +396,8 @@
                     <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.0-piper — Sélection par plage, jauge par perle &amp; OCR page par page</p>
                 </section>
 
+            </div>
+        </div>
             </div>
         </div>
     </div>
@@ -606,21 +610,21 @@
                 const sampleHash = simpleHash(SAMPLE_TEXT.trim());
                 valid.add(sampleHash);
                 valid.add(`gemtts_${sampleHash}`);
-                return valid;
-            }
+            const btnToggleMenu = document.getElementById('btnToggleMenu');
+            const iconMenuBurger = document.getElementById('iconMenuBurger');
+            const iconMenuClose = document.getElementById('iconMenuClose');
+            const settingsModal = document.getElementById('settingsModal');
 
-            function syncActiveThreadAudioStatus(isAudioReady) {
-                const t = getActiveThread();
-                if (!t) return;
-                let changed = false;
-                t.pearls.forEach(p => {
-                    if (isAudioReady && p.status === 'text') {
-                        p.status = 'audio';
-                        changed = true;
-                    }
-                });
-                if (changed) {
+            function setMenuOpen(open) {
+                settingsModal.classList.toggle('hidden', !open);
+                iconMenuBurger.classList.toggle('hidden', open);
+                iconMenuClose.classList.toggle('hidden', !open);
+                btnToggleMenu.setAttribute('aria-expanded', open ? 'true' : 'false');
+                btnToggleMenu.setAttribute('aria-label', open ? 'Fermer le menu' : 'Ouvrir la gestion des audios et les paramètres');
+                if (open) {
+                    stopPlayback(false);
                     saveThreads();
+                    goToSlide(0);
                     renderThreads();
                 }
             }
@@ -795,9 +799,12 @@
                         textScrollArea.scrollTop = 0;
                         targetScrollTop = 0;
                         savePosition();
-                        settingsModal.classList.add('hidden');
+                        setMenuOpen(false);
                         startPreparation(false);
-                    });
+            // Bouton unique Burger / Croix dans l'en-tête partagé
+            btnToggleMenu.addEventListener('click', () => {
+                setMenuOpen(settingsModal.classList.contains('hidden'));
+            });
                 });
                 threadsContainer.querySelectorAll('[data-import-thread]').forEach(btn => {
                     btn.addEventListener('click', () => {
@@ -1755,7 +1762,7 @@
             cameraInput.addEventListener('change', async (e) => { await handleImageFiles(Array.from(e.target.files || [])); cameraInput.value = ''; });
 
             btnSampleText.addEventListener('click', () => {
-                settingsModal.classList.add('hidden');
+                setMenuOpen(false);
                 currentText = SAMPLE_TEXT;
                 readerText.textContent = currentText;
                 textScrollArea.scrollTop = 0;
