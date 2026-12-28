@@ -185,7 +185,7 @@
                 </svg>
                 <div class="flex items-baseline gap-2">
                     <h1 class="text-3xl sm:text-4xl font-black tracking-widest uppercase leading-none">LISEUSE</h1>
-                    <span class="text-xs font-extrabold tracking-normal opacity-75 leading-none">v3.9.1</span>
+                    <span class="text-xs font-extrabold tracking-normal opacity-75 leading-none">v3.9.2</span>
                 </div>
             </div>
             <button id="btnToggleMenu" type="button" aria-label="Ouvrir la gestion des audios et les paramètres" aria-expanded="false" class="h-full aspect-square flex items-center justify-center border-l-4 border-black text-black hover:bg-[#FFE44D] tap-active cursor-pointer shrink-0">
@@ -260,7 +260,7 @@
                             <!-- Actions rapides -->
                             <div class="pt-2 border-t border-[#2E2E2E] flex flex-col gap-2.5 pb-6">
                                 <button id="btnSampleText" type="button" class="w-full min-h-[48px] px-4 py-2.5 rounded-xl bg-[#1A1A1A] hover:bg-[#2A2A2A] text-[#FFD600] border border-[#FFD600] font-bold text-base cursor-pointer">Recharger le texte d'exemple</button>
-                            </div>
+                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.2-piper — Texte centré verticalement au défilement</p>
                         </section>
 
                         <!-- SLIDE 2 : PARAMÉTRAGE -->
@@ -1194,6 +1194,15 @@
             });
 
             // --- Préférences locales ---
+            function updateReaderVerticalPadding() {
+                const h = textScrollArea.clientHeight || 400;
+                const padY = Math.round(h * 0.42);
+                readerText.style.paddingTop = `${padY}px`;
+                readerText.style.paddingBottom = `${padY}px`;
+            }
+            updateReaderVerticalPadding();
+            window.addEventListener('resize', updateReaderVerticalPadding);
+
             const savedFontSize = parseInt(localStorage.getItem('liseuse_font_size') || '28', 10);
             fontSizeSlider.value = String(savedFontSize);
             fontSizeValue.textContent = `${savedFontSize}px`;
