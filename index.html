@@ -271,7 +271,6 @@
                     <!-- Actions rapides -->
                     <div class="pt-2 border-t border-[#2E2E2E] flex flex-col gap-2.5 pb-6">
                         <button id="btnSampleText" type="button" class="w-full min-h-[48px] px-4 py-2.5 rounded-xl bg-[#1A1A1A] hover:bg-[#2A2A2A] text-[#FFD600] border border-[#FFD600] font-bold text-base cursor-pointer">Recharger le texte d'exemple</button>
-                        <p class="text-xs text-[#777777] text-center pt-4">v3.8.3-piper — Lots de 5 &amp; pré-contraste Tesseract</p>
                     </div>
                 </section>
 
@@ -309,9 +308,10 @@
                         </h3>
                         <label class="flex items-start gap-3 p-3.5 rounded-2xl bg-[#111111] border border-[#444444] cursor-pointer">
                             <input type="radio" name="ttsEngine" value="piper" id="radioPiper" checked class="w-6 h-6 mt-1 accent-[#FFD600] cursor-pointer">
-                            <div>
+                            <div class="w-full">
                                 <div id="labelPiperTitle" class="font-extrabold text-[#FFD600]">Voix Piper UPMC (recommandée)</div>
                                 <div class="text-sm text-[#CCCCCC]">Voix naturelle locale, sans crédit ni abonnement.</div>
+                                <button id="btnTestPiper" type="button" class="mt-2.5 px-4 py-2 rounded-xl bg-[#222222] text-[#FFD600] border border-[#FFD600] text-sm font-bold cursor-pointer">Tester la voix Piper</button>
                             </div>
                         </label>
                         <label class="flex items-start gap-3 p-3.5 rounded-2xl bg-[#111111] border border-[#444444] cursor-pointer">
@@ -353,16 +353,14 @@
                                 <span class="text-sm text-[#CCCCCC]"><strong class="text-[#FF9F43]">Attention :</strong> voix plus naturelles et chaleureuses, mais limitées à 10 conversions audio par jour avec la clé gratuite.</span>
                             </div>
                         </label>
-
-                        <p class="text-xs text-[#777777] text-center pt-4">v3.8.2-piper — Icône perle audio avec casque</p>
-                    <p class="text-xs text-[#777777] text-center pt-4">v3.8.3-piper — Vrai logo SVG, splash &amp; perles audio</p>
+                    </div>
                 </section>
 
                 <!-- SLIDE 3 : CONSOLE DE DÉBOGAGE -->
                 <section class="slide-panel px-5 py-6 flex flex-col gap-4">
                     <h2 class="font-black text-white text-2xl flex items-center gap-2">
                         Console de débogage
-                        <svg class="w-6 h-6 text-[#FFD600]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+                        <svg class="w-6 h-6 text-[#FFD600]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M22.7 19l-9.1-9.1c.9-2.3.4-5-1.5-6.9-2-2-5-2.4-7.4-1.3L9 6 6 9 1.6 4.7C.4 7.1.9 10.1 2.9 12.1c1.9 1.9 4.6 2.4 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.5-.4.5-1.1.1-1.4z"/></svg>
                     </h2>
                     <div class="rounded-2xl bg-[#111111] border-2 border-[#444444] p-4 flex flex-col gap-3">
                         <p id="statusMessage" class="text-lg font-bold text-[#FFD600] break-words">Initialisation...</p>
@@ -375,7 +373,7 @@
                         </div>
                         <div id="statusLog" class="max-h-72 overflow-y-auto text-xs font-mono space-y-1.5 text-[#CCCCCC] bg-black/70 rounded-xl p-3 border border-[#2A2A2A]"></div>
                     </div>
-                    <p class="text-xs text-[#777777] text-center pt-4">v3.8.2-piper — Vrai logo SVG, splash &amp; perles audio</p>
+                    <p class="text-xs text-[#777777] text-center pt-4">v3.8.4-piper — Anti-doublon, saut par perle &amp; test Piper</p>
                 </section>
 
             </div>
@@ -428,7 +426,6 @@
             const galleryInput = document.getElementById('galleryInput');
             const cameraInput = document.getElementById('cameraInput');
             const btnSampleText = document.getElementById('btnSampleText');
-            const btnClear = document.getElementById('btnClear');
 
             const slidesTrack = document.getElementById('slidesTrack');
             const slidesViewport = document.getElementById('slidesViewport');
@@ -469,6 +466,7 @@
             const radioNative = document.getElementById('radioNative');
             const labelPiperTitle = document.getElementById('labelPiperTitle');
             const labelNativeTitle = document.getElementById('labelNativeTitle');
+            const btnTestPiper = document.getElementById('btnTestPiper');
             const voiceSelect = document.getElementById('voiceSelect');
             const btnTestVoice = document.getElementById('btnTestVoice');
             const rateSlider = document.getElementById('rateSlider');
@@ -571,6 +569,14 @@
                 }
             }
 
+            function normalizeTextForDupCheck(str) {
+                return (str || '')
+                    .toLowerCase()
+                    .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+                    .replace(/[^a-z0-9]+/g, ' ')
+                    .trim();
+            }
+
             function renderThreads() {
                 threadsContainer.innerHTML = '';
                 threads.forEach(thread => {
@@ -659,22 +665,51 @@
                         deleteThreadModal.classList.remove('hidden');
                     });
                 });
+
+                // Clic sur une perle : positionne directement le scroll ET la lecture audio au début de cette perle
                 threadsContainer.querySelectorAll('[data-pearl-idx]').forEach(btn => {
                     btn.addEventListener('click', () => {
                         const t = threads.find(x => x.id === btn.dataset.threadId);
                         if (!t) return;
-                        const p = t.pearls[parseInt(btn.dataset.pearlIdx, 10)];
-                        if (p && p.text) {
-                            activeThreadId = t.id;
-                            currentText = t.pearls.filter(x => x.text).map(x => x.text).join('\n\n');
-                            readerText.textContent = currentText;
-                            textScrollArea.scrollTop = 0;
-                            currentChunkIndex = 0;
-                            currentChunkTime = 0;
-                            savePosition();
-                            settingsModal.classList.add('hidden');
-                            startPreparation(false);
+                        const clickedIdx = parseInt(btn.dataset.pearlIdx, 10);
+                        const p = t.pearls[clickedIdx];
+                        if (!p || !p.text) return;
+
+                        activeThreadId = t.id;
+                        const validPearls = t.pearls.filter(x => x.text);
+                        const combined = validPearls.map(x => x.text).join('\n\n');
+
+                        // Calcul du caractère de départ de la perle cliquée
+                        let charOffset = 0;
+                        for (let i = 0; i < validPearls.length; i++) {
+                            if (validPearls[i].id === p.id) break;
+                            charOffset += validPearls[i].text.length + 2;
                         }
+                        const ratio = combined.length > 0 ? charOffset / combined.length : 0;
+
+                        currentText = combined;
+                        readerText.textContent = currentText;
+                        settingsModal.classList.add('hidden');
+
+                        // Calcule les chunks tout de suite pour trouver le bon bloc audio
+                        const maxC = (useGeminiTtsCheckbox.checked && geminiApiKeyInput.value.trim()) ? GEMINI_TTS_MAX_CHARS : CHUNK_TARGET_LEN;
+                        const split = splitTextGeneric(currentText, maxC);
+                        let targetChunk = 0;
+                        for (let i = 0; i < split.offsets.length; i++) {
+                            if (split.offsets[i] <= charOffset) targetChunk = i; else break;
+                        }
+                        currentChunkIndex = targetChunk;
+                        currentChunkTime = 0;
+                        savePosition();
+
+                        requestAnimationFrame(() => {
+                            const maxScroll = Math.max(0, textScrollArea.scrollHeight - textScrollArea.clientHeight);
+                            ignoreScrollUntil = Date.now() + 200;
+                            textScrollArea.scrollTop = Math.round(maxScroll * ratio);
+                            targetScrollTop = textScrollArea.scrollTop;
+                        });
+
+                        startPreparation(false);
                     });
                 });
             }
@@ -723,6 +758,7 @@
             let piperModule = null;
             let piperSession = null;
             let piperModelLoaded = false;
+            let piperTestBlob = null;
             let prepGenerationId = 0;
             let frenchVoices = [];
             let lastLogTag = null;
@@ -941,7 +977,6 @@
                 } catch (_) {}
                 return result;
             }
-            async function clearDB() { try { const db = await openDB(); db.transaction(DB_STORE, 'readwrite').objectStore(DB_STORE).clear(); } catch (_) {} }
             function simpleHash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
             function savePosition() {
                 localStorage.setItem('liseuse_last_text', currentText);
@@ -1007,6 +1042,49 @@
             textScrollArea.addEventListener('wheel', onUserScrollActivity, { passive: true });
             textScrollArea.addEventListener('scroll', onUserScrollActivity, { passive: true });
 
+            // --- Assurer que la session Piper est prête (réutilisé par le bouton Tester) ---
+            async function ensurePiperSession(onProgress) {
+                if (!piperModule) {
+                    piperModule = await import('https://cdn.jsdelivr.net/npm/@mintplex-labs/piper-tts-web@1.0.4/+esm');
+                }
+                if (!piperSession) {
+                    if (typeof piperModule.TtsSession?.create === 'function') {
+                        piperSession = await piperModule.TtsSession.create({ voiceId: PIPER_VOICE_ID, progress: onProgress });
+                    } else if (typeof piperModule.predict === 'function') {
+                        if (!piperModelLoaded) { await piperModule.download?.(PIPER_VOICE_ID, onProgress); piperModelLoaded = true; }
+                        piperSession = { predict: (txt) => piperModule.predict({ text: txt, voiceId: PIPER_VOICE_ID }) };
+                    }
+                }
+                return piperSession;
+            }
+
+            // --- Bouton Tester la voix Piper ---
+            btnTestPiper.addEventListener('click', async () => {
+                const oldLabel = btnTestPiper.textContent;
+                btnTestPiper.disabled = true;
+                btnTestPiper.textContent = 'Préparation du test...';
+                try {
+                    stopPlayback(false);
+                    if (!piperTestBlob) {
+                        const session = await ensurePiperSession((p) => {
+                            if (p?.total) btnTestPiper.textContent = `Chargement ${Math.round((p.loaded / p.total) * 100)} %`;
+                        });
+                        piperTestBlob = await session.predict('Bonjour, ceci est un test de la voix Piper en français.');
+                    }
+                    const url = URL.createObjectURL(piperTestBlob);
+                    const audio = new Audio(url);
+                    audio.playbackRate = parseFloat(rateSlider.value) || 1.0;
+                    audio.onended = () => { URL.revokeObjectURL(url); btnTestPiper.textContent = oldLabel; btnTestPiper.disabled = false; };
+                    audio.onerror = () => { URL.revokeObjectURL(url); btnTestPiper.textContent = oldLabel; btnTestPiper.disabled = false; };
+                    btnTestPiper.textContent = 'Lecture du test...';
+                    await audio.play();
+                } catch (err) {
+                    setStatus(`Test Piper impossible : ${err?.message || err}`, true);
+                    btnTestPiper.textContent = oldLabel;
+                    btnTestPiper.disabled = false;
+                }
+            });
+
             // --- Préparation Audio ---
             async function startPreparation(isInitialRestore = false) {
                 const myGen = ++prepGenerationId;
@@ -1071,25 +1149,14 @@
                 setButtonProgress(readyCount > 0 ? Math.round((readyCount / textChunks.length) * 100) : 10, readyCount > 0);
 
                 try {
-                    if (!piperModule) {
-                        setStatus('1/3 — Installation du moteur Piper en mémoire...');
-                        piperModule = await import('https://cdn.jsdelivr.net/npm/@mintplex-labs/piper-tts-web@1.0.4/+esm');
-                        if (myGen !== prepGenerationId) return;
-                    }
-                    if (!piperSession) {
-                        setStatus('2/3 — Voix déjà en cache : chargement en mémoire...');
-                        const progressCb = (progress) => {
+                    if (!piperModule || !piperSession) {
+                        setStatus('1/3 — Installation / chargement du moteur Piper...');
+                        await ensurePiperSession((progress) => {
                             if (myGen !== prepGenerationId || !progress?.total) return;
                             const pct = Math.round((progress.loaded / progress.total) * 100);
                             if (readyCount === 0) setButtonProgress(10 + pct * 0.55, false);
                             setStatus(`1/3 — Téléchargement de la voix Piper : ${pct} %`, false, 'piper_dl');
-                        };
-                        if (typeof piperModule.TtsSession?.create === 'function') {
-                            piperSession = await piperModule.TtsSession.create({ voiceId: PIPER_VOICE_ID, progress: progressCb });
-                        } else if (typeof piperModule.predict === 'function') {
-                            if (!piperModelLoaded) { await piperModule.download?.(PIPER_VOICE_ID, progressCb); piperModelLoaded = true; }
-                            piperSession = { predict: (txt) => piperModule.predict({ text: txt, voiceId: PIPER_VOICE_ID }) };
-                        }
+                        });
                         if (myGen !== prepGenerationId) return;
                     }
                     for (let i = 0; i < textChunks.length; i++) {
@@ -1320,17 +1387,11 @@
                 const geminiKey = geminiApiKeyInput.value.trim();
                 const tryGemini = useGeminiApiCheckbox.checked && !!geminiKey;
 
-                const addedPearls = files.map((_, i) => {
-                    const p = { id: `p_${Date.now()}_${i}`, status: 'image', text: '' };
-                    thread.pearls.push(p);
-                    return p;
-                });
                 thread.open = true;
-                saveThreads();
-                renderThreads();
+                let addedCount = 0;
+                let skippedDuplicates = 0;
 
                 try {
-                    const extractedParts = [];
                     const totalBatches = Math.ceil(files.length / PHOTO_BATCH_SIZE);
 
                     for (let b = 0; b < totalBatches; b++) {
@@ -1341,6 +1402,20 @@
                             const globalIdx = b * PHOTO_BATCH_SIZE + i;
                             setStatus(`${batchLabel}Analyse de la perle ${i + 1}/${batch.length} (${globalIdx + 1}/${files.length})...`);
                             const dataUrl = await fileToCleanJpegDataUrl(batch[i]);
+                            const imgHash = simpleHash(dataUrl);
+
+                            // Anti-doublon niveau 1 : même image déjà présente dans ce fil
+                            if (thread.pearls.some(p => p.imgHash && p.imgHash === imgHash)) {
+                                skippedDuplicates++;
+                                setStatus(`${batchLabel}Doublon d'image ignoré (${globalIdx + 1}/${files.length}).`);
+                                continue;
+                            }
+
+                            const pearl = { id: `p_${Date.now()}_${globalIdx}`, status: 'image', imgHash, text: '', textNorm: '' };
+                            thread.pearls.push(pearl);
+                            saveThreads();
+                            renderThreads();
+
                             let text = '';
                             if (tryGemini) {
                                 try {
@@ -1352,20 +1427,44 @@
                             } else {
                                 text = await runOptimizedTesseract(dataUrl, `${batchLabel}Tesseract (${i + 1}/${batch.length})`);
                             }
-                            addedPearls[globalIdx].text = text;
-                            addedPearls[globalIdx].status = 'text';
+
+                            const norm = normalizeTextForDupCheck(text);
+                            // Anti-doublon niveau 2 : même texte déjà numérisé dans ce fil
+                            const isTextDup = norm.length > 20 && thread.pearls.some(p => p.id !== pearl.id && (p.textNorm || normalizeTextForDupCheck(p.text)) === norm);
+                            if (isTextDup) {
+                                thread.pearls = thread.pearls.filter(p => p.id !== pearl.id);
+                                skippedDuplicates++;
+                                saveThreads();
+                                renderThreads();
+                                setStatus(`${batchLabel}Doublon de texte ignoré (déjà dans ce fil).`);
+                                continue;
+                            }
+
+                            pearl.text = text;
+                            pearl.textNorm = norm;
+                            pearl.status = 'text';
+                            addedCount++;
                             saveThreads();
                             renderThreads();
-                            if (text) extractedParts.push(text);
                         }
                     }
-                    currentText = extractedParts.join('\n\n') || 'Aucun texte détecté.';
-                    readerText.textContent = currentText;
-                    textScrollArea.scrollTop = 0;
-                    currentChunkIndex = 0;
-                    currentChunkTime = 0;
-                    savePosition();
-                    startPreparation(false);
+
+                    // Met à jour la liseuse avec toutes les perles du fil actif
+                    const fullThreadText = thread.pearls.filter(x => x.text).map(x => x.text).join('\n\n');
+                    if (fullThreadText) {
+                        currentText = fullThreadText;
+                        readerText.textContent = currentText;
+                        if (addedCount > 0) {
+                            textScrollArea.scrollTop = 0;
+                            currentChunkIndex = 0;
+                            currentChunkTime = 0;
+                            savePosition();
+                            startPreparation(false);
+                        }
+                    }
+                    if (skippedDuplicates > 0 && addedCount === 0) {
+                        setStatus(`Aucun ajout : ${skippedDuplicates} doublon(s) déjà présent(s) dans ce fil.`);
+                    }
                 } catch (err) {
                     setStatus(`Erreur d'analyse OCR : ${err.message || err}`, true);
                 }
@@ -1383,25 +1482,6 @@
                 currentChunkTime = 0;
                 savePosition();
                 startPreparation(false);
-            });
-
-            btnClear.addEventListener('click', async () => {
-                settingsModal.classList.add('hidden');
-                stopPlayback(true);
-                currentText = ''; textChunks = []; audioBlobs = [];
-                readerText.textContent = '';
-                threads = defaultThreads();
-                threads[0].pearls = [];
-                activeThreadId = threads[0].id;
-                saveThreads();
-                renderThreads();
-                localStorage.removeItem('liseuse_last_text');
-                localStorage.removeItem('liseuse_last_hash');
-                localStorage.removeItem('liseuse_last_chunk');
-                localStorage.removeItem('liseuse_last_time');
-                await clearDB();
-                setButtonProgress(0, false);
-                setStatus('Mémoire locale effacée.');
             });
 
             // --- Restauration au démarrage ---
