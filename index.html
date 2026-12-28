@@ -362,6 +362,8 @@
                         Console de débogage
                         <svg class="w-6 h-6 text-[#FFD600]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M22.7 19l-9.1-9.1c.9-2.3.4-5-1.5-6.9-2-2-5-2.4-7.4-1.3L9 6 6 9 1.6 4.7C.4 7.1.9 10.1 2.9 12.1c1.9 1.9 4.6 2.4 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.5-.4.5-1.1.1-1.4z"/></svg>
                     </h2>
+
+                    <!-- Journal -->
                     <div class="rounded-2xl bg-[#111111] border-2 border-[#444444] p-4 flex flex-col gap-3">
                         <p id="statusMessage" class="text-lg font-bold text-[#FFD600] break-words">Initialisation...</p>
                         <div class="flex items-center justify-between pt-2 border-t border-[#2E2E2E]">
@@ -371,9 +373,25 @@
                                 <button id="btnClearLog" type="button" class="px-3.5 py-1.5 rounded-lg bg-[#1A1A1A] text-white border border-[#666666] font-bold text-sm cursor-pointer">Effacer</button>
                             </div>
                         </div>
-                        <div id="statusLog" class="max-h-72 overflow-y-auto text-xs font-mono space-y-1.5 text-[#CCCCCC] bg-black/70 rounded-xl p-3 border border-[#2A2A2A]"></div>
+                        <div id="statusLog" class="max-h-56 overflow-y-auto text-xs font-mono space-y-1.5 text-[#CCCCCC] bg-black/70 rounded-xl p-3 border border-[#2A2A2A]"></div>
                     </div>
-                    <p class="text-xs text-[#777777] text-center pt-4">v3.8.4-piper — Anti-doublon, saut par perle &amp; test Piper</p>
+
+                    <!-- Outil : Vérifier / Supprimer les perles orphelines -->
+                    <div class="rounded-2xl bg-[#111111] border-2 border-[#444444] p-4 flex flex-col gap-3">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-sm font-black text-[#FFD600] uppercase tracking-wide">Cache &amp; données orphelines</span>
+                            <button id="btnScanOrphans" type="button" class="px-3.5 py-1.5 rounded-lg bg-[#FFD600] text-black font-bold text-sm cursor-pointer tap-active">Vérifier</button>
+                        </div>
+                        <p class="text-xs text-[#BBBBBB]">
+                            Recherche les anciens fichiers audio (<code class="text-[#FFD600]">IndexedDB</code>) et résidus de texte qui ne correspondent plus à aucun fil de lecture actuel.
+                        </p>
+                        <div id="orphanReport" class="hidden max-h-40 overflow-y-auto text-xs font-mono space-y-1 text-[#CCCCCC] bg-black/70 rounded-xl p-3 border border-[#2A2A2A]"></div>
+                        <button id="btnDeleteOrphans" type="button" class="hidden w-full py-2.5 rounded-xl bg-[#FF6B6B] hover:bg-[#FF8585] text-black font-black text-sm cursor-pointer tap-active">
+                            Supprimer les données orphelines
+                        </button>
+                    </div>
+
+                    <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.8.7-piper — Nettoyage des orphelins (Débogage)</p>
                 </section>
 
             </div>
@@ -397,7 +415,7 @@
     <div id="deleteThreadModal" class="hidden fixed inset-0 z-[70] bg-black/85 flex items-center justify-center p-5">
         <div class="w-full max-w-sm rounded-2xl bg-[#111111] border-2 border-[#FF6B6B] p-5 flex flex-col gap-4">
             <h3 class="text-xl font-black text-[#FF6B6B]">Supprimer ce fil ?</h3>
-            <p id="deleteThreadMsg" class="text-sm text-[#DDDDDD]">Les perles de ce fil seront retirées.</p>
+            <p id="deleteThreadMsg" class="text-sm text-[#DDDDDD]">Les perles et les audios en cache de ce fil seront supprimés.</p>
             <div class="flex gap-3 justify-end pt-1">
                 <button id="btnCancelDeleteThread" type="button" class="px-4 py-2 rounded-xl bg-[#1A1A1A] border border-[#666666] text-white font-bold cursor-pointer">Annuler</button>
                 <button id="btnConfirmDeleteThread" type="button" class="px-5 py-2 rounded-xl bg-[#FF6B6B] text-black font-black cursor-pointer">Supprimer</button>
@@ -456,6 +474,10 @@
             const btnCopyLog = document.getElementById('btnCopyLog');
             const btnClearLog = document.getElementById('btnClearLog');
             const liveBanner = document.getElementById('liveBanner');
+
+            const btnScanOrphans = document.getElementById('btnScanOrphans');
+            const orphanReport = document.getElementById('orphanReport');
+            const btnDeleteOrphans = document.getElementById('btnDeleteOrphans');
 
             const btnPlayPause = document.getElementById('btnPlayPause');
             const playFillBar = document.getElementById('playFillBar');
@@ -553,6 +575,23 @@
                 return threads.find(t => t.id === activeThreadId) || threads[0];
             }
 
+            function getValidHashesSet() {
+                const valid = new Set();
+                threads.forEach(t => {
+                    const pearls = t.pearls.filter(p => p.text);
+                    if (!pearls.length) return;
+                    const combined = pearls.map(p => p.text).join('\n\n').trim();
+                    if (!combined) return;
+                    const h = simpleHash(combined);
+                    valid.add(h);
+                    valid.add(`gemtts_${h}`);
+                });
+                const sampleHash = simpleHash(SAMPLE_TEXT.trim());
+                valid.add(sampleHash);
+                valid.add(`gemtts_${sampleHash}`);
+                return valid;
+            }
+
             function syncActiveThreadAudioStatus(isAudioReady) {
                 const t = getActiveThread();
                 if (!t) return;
@@ -567,6 +606,43 @@
                     saveThreads();
                     renderThreads();
                 }
+            }
+
+            // Vérification légère de la présence en cache pour tous les fils au démarrage
+            async function verifyAllThreadsAudioCache() {
+                try {
+                    const db = await openDB();
+                    const store = db.transaction(DB_STORE, 'readonly').objectStore(DB_STORE);
+                    const hasKey = (key) => new Promise(res => {
+                        const r = store.getKey(key);
+                        r.onsuccess = () => res(r.result !== undefined);
+                        r.onerror = () => res(false);
+                    });
+
+                    let changed = false;
+                    for (const t of threads) {
+                        const valid = t.pearls.filter(p => p.text);
+                        if (!valid.length) continue;
+                        const combined = valid.map(p => p.text).join('\n\n').trim();
+                        if (!combined) continue;
+
+                        const piperHash = simpleHash(combined);
+                        const geminiHash = `gemtts_${piperHash}`;
+                        const exists = (await hasKey(`${piperHash}_0`)) || (await hasKey(`${geminiHash}_0`));
+                        if (exists) {
+                            t.pearls.forEach(p => {
+                                if (p.status === 'text') {
+                                    p.status = 'audio';
+                                    changed = true;
+                                }
+                            });
+                        }
+                    }
+                    if (changed) {
+                        saveThreads();
+                        renderThreads();
+                    }
+                } catch (_) {}
             }
 
             function normalizeTextForDupCheck(str) {
@@ -661,7 +737,7 @@
                     btn.addEventListener('click', () => {
                         pendingDeleteThreadId = btn.dataset.deleteThread;
                         const t = threads.find(x => x.id === pendingDeleteThreadId);
-                        deleteThreadMsg.textContent = t ? `Supprimer « ${t.name} » et ses perles ?` : 'Supprimer ce fil ?';
+                        deleteThreadMsg.textContent = t ? `Supprimer « ${t.name} », ses perles et ses audios en cache ?` : 'Supprimer ce fil ?';
                         deleteThreadModal.classList.remove('hidden');
                     });
                 });
@@ -679,7 +755,6 @@
                         const validPearls = t.pearls.filter(x => x.text);
                         const combined = validPearls.map(x => x.text).join('\n\n');
 
-                        // Calcul du caractère de départ de la perle cliquée
                         let charOffset = 0;
                         for (let i = 0; i < validPearls.length; i++) {
                             if (validPearls[i].id === p.id) break;
@@ -691,7 +766,6 @@
                         readerText.textContent = currentText;
                         settingsModal.classList.add('hidden');
 
-                        // Calcule les chunks tout de suite pour trouver le bon bloc audio
                         const maxC = (useGeminiTtsCheckbox.checked && geminiApiKeyInput.value.trim()) ? GEMINI_TTS_MAX_CHARS : CHUNK_TARGET_LEN;
                         const split = splitTextGeneric(currentText, maxC);
                         let targetChunk = 0;
@@ -733,8 +807,21 @@
             });
 
             btnCancelDeleteThread.addEventListener('click', () => { pendingDeleteThreadId = null; deleteThreadModal.classList.add('hidden'); });
-            btnConfirmDeleteThread.addEventListener('click', () => {
+            btnConfirmDeleteThread.addEventListener('click', async () => {
                 if (pendingDeleteThreadId) {
+                    const threadToDelete = threads.find(t => t.id === pendingDeleteThreadId && !t.isDefault);
+                    if (threadToDelete) {
+                        const valid = threadToDelete.pearls.filter(p => p.text);
+                        if (valid.length) {
+                            const combined = valid.map(p => p.text).join('\n\n').trim();
+                            if (combined) {
+                                const piperHash = simpleHash(combined);
+                                const geminiHash = `gemtts_${piperHash}`;
+                                await deleteChunksByHash(piperHash);
+                                await deleteChunksByHash(geminiHash);
+                            }
+                        }
+                    }
                     threads = threads.filter(t => t.id !== pendingDeleteThreadId || t.isDefault);
                     if (!threads.some(t => t.id === activeThreadId)) activeThreadId = threads[0].id;
                     saveThreads();
@@ -847,6 +934,100 @@
                 const old = btnCopyLog.textContent;
                 btnCopyLog.textContent = 'Copié !';
                 setTimeout(() => { btnCopyLog.textContent = old; }, 1400);
+            });
+
+            // --- Scanner & supprimer les données orphelines ---
+            let detectedOrphanKeys = [];
+            let detectedOrphanLastText = false;
+
+            btnScanOrphans.addEventListener('click', async () => {
+                orphanReport.classList.remove('hidden');
+                orphanReport.innerHTML = '<div class="text-[#FFD600]">Analyse du cache en cours...</div>';
+                btnDeleteOrphans.classList.add('hidden');
+                detectedOrphanKeys = [];
+                detectedOrphanLastText = false;
+
+                try {
+                    const validHashes = getValidHashesSet();
+                    const db = await openDB();
+                    const allKeys = await new Promise((resolve) => {
+                        const keys = [];
+                        const req = db.transaction(DB_STORE, 'readonly').objectStore(DB_STORE).openKeyCursor();
+                        req.onsuccess = (e) => {
+                            const cursor = e.target.result;
+                            if (cursor) { keys.push(cursor.key); cursor.continue(); }
+                            else resolve(keys);
+                        };
+                        req.onerror = () => resolve(keys);
+                    });
+
+                    const orphanGroups = new Map();
+                    for (const key of allKeys) {
+                        if (typeof key !== 'string') continue;
+                        const lastUnderscore = key.lastIndexOf('_');
+                        const hash = lastUnderscore > 0 ? key.slice(0, lastUnderscore) : key;
+                        if (!validHashes.has(hash)) {
+                            detectedOrphanKeys.push(key);
+                            orphanGroups.set(hash, (orphanGroups.get(hash) || 0) + 1);
+                        }
+                    }
+
+                    const lastSaved = (localStorage.getItem('liseuse_last_text') || '').trim();
+                    if (lastSaved) {
+                        const lastHash = simpleHash(lastSaved);
+                        if (!validHashes.has(lastHash)) {
+                            detectedOrphanLastText = true;
+                        }
+                    }
+
+                    const lines = [];
+                    if (orphanGroups.size > 0) {
+                        lines.push(`<div class="text-[#FFD600] font-bold">Audios orphelins (${detectedOrphanKeys.length} bloc(s) dans ${orphanGroups.size} groupe(s)) :</div>`);
+                        orphanGroups.forEach((count, h) => {
+                            lines.push(`<div>• ${h} (${count} bloc${count > 1 ? 's' : ''})</div>`);
+                        });
+                    }
+                    if (detectedOrphanLastText) {
+                        lines.push(`<div class="text-[#FFD600] font-bold mt-1">Texte résiduel orphelin :</div>`);
+                        lines.push(`<div>• liseuse_last_text (${lastSaved.slice(0, 60).replace(/\s+/g, ' ')}...)</div>`);
+                    }
+
+                    if (lines.length === 0) {
+                        orphanReport.innerHTML = `<div class="text-[#4ADE80] font-bold">✓ Aucune donnée orpheline trouvée (${allKeys.length} bloc(s) audio tous liés à vos fils).</div>`;
+                    } else {
+                        orphanReport.innerHTML = lines.join('');
+                        btnDeleteOrphans.classList.remove('hidden');
+                    }
+                } catch (err) {
+                    orphanReport.innerHTML = `<div class="text-[#FF6B6B]">Erreur lors de l'analyse : ${err?.message || err}</div>`;
+                }
+            });
+
+            btnDeleteOrphans.addEventListener('click', async () => {
+                try {
+                    if (detectedOrphanKeys.length > 0) {
+                        const db = await openDB();
+                        const tx = db.transaction(DB_STORE, 'readwrite');
+                        const store = tx.objectStore(DB_STORE);
+                        detectedOrphanKeys.forEach(k => store.delete(k));
+                        await new Promise(res => { tx.oncomplete = res; tx.onerror = res; });
+                    }
+                    if (detectedOrphanLastText) {
+                        localStorage.removeItem('liseuse_last_text');
+                        localStorage.removeItem('liseuse_last_hash');
+                        localStorage.removeItem('liseuse_last_chunk');
+                        localStorage.removeItem('liseuse_last_time');
+                    }
+                    const totalAudio = detectedOrphanKeys.length;
+                    const hadText = detectedOrphanLastText;
+                    detectedOrphanKeys = [];
+                    detectedOrphanLastText = false;
+                    btnDeleteOrphans.classList.add('hidden');
+                    orphanReport.innerHTML = `<div class="text-[#4ADE80] font-bold">✓ Nettoyage terminé : ${totalAudio} bloc(s) audio supprimé(s)${hadText ? ' + texte résiduel effacé' : ''}.</div>`;
+                    setStatus(`Cache nettoyé (${totalAudio} bloc(s) audio orphelin(s) supprimé(s)).`);
+                } catch (err) {
+                    orphanReport.innerHTML = `<div class="text-[#FF6B6B]">Erreur lors de la suppression : ${err?.message || err}</div>`;
+                }
             });
 
             // --- Préférences locales ---
@@ -976,6 +1157,29 @@
                     await Promise.all(result.map((_, idx) => new Promise(res => { const r = store.get(`${hash}_${idx}`); r.onsuccess = () => { result[idx] = r.result || null; res(); }; r.onerror = () => res(); })));
                 } catch (_) {}
                 return result;
+            }
+            async function deleteChunksByHash(hash) {
+                try {
+                    const db = await openDB();
+                    const tx = db.transaction(DB_STORE, 'readwrite');
+                    const store = tx.objectStore(DB_STORE);
+                    const prefix = `${hash}_`;
+                    await new Promise((resolve) => {
+                        const req = store.openKeyCursor();
+                        req.onsuccess = (e) => {
+                            const cursor = e.target.result;
+                            if (cursor) {
+                                if (typeof cursor.key === 'string' && cursor.key.startsWith(prefix)) {
+                                    store.delete(cursor.key);
+                                }
+                                cursor.continue();
+                            } else {
+                                resolve();
+                            }
+                        };
+                        req.onerror = () => resolve();
+                    });
+                } catch (_) {}
             }
             function simpleHash(str) { let h = 2166136261; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
             function savePosition() {
@@ -1486,6 +1690,7 @@
 
             // --- Restauration au démarrage ---
             renderThreads();
+            verifyAllThreadsAudioCache();
             const savedText = localStorage.getItem('liseuse_last_text');
             if (savedText && savedText.trim()) {
                 currentText = savedText;
