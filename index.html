@@ -224,180 +224,165 @@
             <div id="settingsModal" class="hidden absolute inset-0 z-50 bg-black flex flex-col w-full" role="dialog" aria-modal="true" aria-label="Gestion des audios, paramètres et débogage">
                 <!-- Barre de navigation des slides (flèches jaunes + points) -->
                 <nav class="flex items-center justify-between px-4 py-3 bg-black border-b-2 border-[#FFD600] shrink-0" aria-label="Navigation entre les panneaux">
-                    </g>
-                </svg>
-                <span class="text-3xl sm:text-4xl font-black tracking-widest uppercase">LISEUSE</span>
-                <span class="text-xs font-extrabold tracking-normal opacity-75 self-end mb-1.5">v3.9.0</span>
-            </div>
-            <button id="btnCloseMenu" type="button" aria-label="Fermer le menu" class="h-full aspect-square flex items-center justify-center border-l-4 border-black text-black hover:bg-[#FFE44D] tap-active cursor-pointer shrink-0">
-                <svg class="w-10 h-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round">
-                    <line x1="5" y1="5" x2="19" y2="19"></line>
-                    <line x1="19" y1="5" x2="5" y2="19"></line>
-                </svg>
-            </button>
-        </header>
+                    <button id="btnPrevSlide" type="button" aria-label="Panneau précédent" class="w-11 h-11 rounded-full bg-[#FFD600] text-black flex items-center justify-center font-black text-2xl tap-active cursor-pointer">
+                        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
+                    </button>
 
-        <!-- Barre de navigation des slides (flèches jaunes + points) -->
-        <nav class="flex items-center justify-between px-4 py-3 bg-black border-b-2 border-[#FFD600] shrink-0" aria-label="Navigation entre les panneaux">
-            <button id="btnPrevSlide" type="button" aria-label="Panneau précédent" class="w-11 h-11 rounded-full bg-[#FFD600] text-black flex items-center justify-center font-black text-2xl tap-active cursor-pointer">
-                <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M12 19l-7-7 7-7"/></svg>
-            </button>
-
-            <div class="flex items-center gap-4" role="tablist">
-                <button type="button" class="slide-dot active cursor-pointer" data-slide="0" role="tab" aria-label="Gestion des audios"></button>
-                <button type="button" class="slide-dot cursor-pointer" data-slide="1" role="tab" aria-label="Paramétrage"></button>
-                <button type="button" class="slide-dot cursor-pointer" data-slide="2" role="tab" aria-label="Débogage"></button>
-            </div>
-
-            <button id="btnNextSlide" type="button" aria-label="Panneau suivant" class="w-11 h-11 rounded-full bg-[#FFD600] text-black flex items-center justify-center font-black text-2xl tap-active cursor-pointer">
-                <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5l7 7-7 7"/></svg>
-            </button>
-        </nav>
-
-        <!-- Conteneur des 3 slides horizontales -->
-        <div id="slidesViewport" class="flex-1 overflow-hidden w-full relative">
-            <div id="slidesTrack">
-
-                <!-- SLIDE 1 : GESTION DES AUDIOS & FILS DE LECTURE -->
-                <section class="slide-panel px-4 py-5 flex flex-col gap-4">
-                    <div class="flex items-center justify-between gap-2">
-                        <h2 class="text-xl font-black text-[#FFD600] tracking-wide">Fils de lecture</h2>
-                        <button id="btnCreateThread" type="button" class="px-4 py-2 rounded-xl bg-[#FFD600] hover:bg-[#FFE44D] text-black font-extrabold text-sm flex items-center gap-1.5 tap-active cursor-pointer">
-                            <span class="text-lg leading-none">+</span> Créer un fil
-                        </button>
+                    <div class="flex items-center gap-4" role="tablist">
+                        <button type="button" class="slide-dot active cursor-pointer" data-slide="0" role="tab" aria-label="Gestion des audios"></button>
+                        <button type="button" class="slide-dot cursor-pointer" data-slide="1" role="tab" aria-label="Paramétrage"></button>
+                        <button type="button" class="slide-dot cursor-pointer" data-slide="2" role="tab" aria-label="Débogage"></button>
                     </div>
 
-                    <!-- Liste dynamique des fils de lecture -->
-                    <div id="threadsContainer" class="flex flex-col gap-4"></div>
+                    <button id="btnNextSlide" type="button" aria-label="Panneau suivant" class="w-11 h-11 rounded-full bg-[#FFD600] text-black flex items-center justify-center font-black text-2xl tap-active cursor-pointer">
+                        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5l7 7-7 7"/></svg>
+                    </button>
+                </nav>
 
-                    <!-- Actions rapides -->
-                    <div class="pt-2 border-t border-[#2E2E2E] flex flex-col gap-2.5 pb-6">
-                        <button id="btnSampleText" type="button" class="w-full min-h-[48px] px-4 py-2.5 rounded-xl bg-[#1A1A1A] hover:bg-[#2A2A2A] text-[#FFD600] border border-[#FFD600] font-bold text-base cursor-pointer">Recharger le texte d'exemple</button>
-                    </div>
-                </section>
+                <!-- Conteneur des 3 slides horizontales -->
+                <div id="slidesViewport" class="flex-1 overflow-hidden w-full relative">
+                    <div id="slidesTrack">
 
-                <!-- SLIDE 2 : PARAMÉTRAGE -->
-                <section class="slide-panel px-5 py-5 flex flex-col gap-6 text-lg">
-                    <!-- Taille du texte -->
-                    <div class="flex flex-col gap-2">
-                        <div class="flex justify-between items-center">
-                            <label for="fontSizeSlider" class="font-bold text-white text-xl flex items-center gap-2">
-                                Taille du texte
-                                <svg class="w-5 h-5 text-[#FFD600]" viewBox="0 0 24 24" fill="currentColor"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zM8 13h8v2H8v-2zm0 4h8v2H8v-2zm5-9V3.5L18.5 9H13z"/></svg>
-                            </label>
-                            <span id="fontSizeValue" class="font-extrabold text-[#FFD600] text-xl">28px</span>
-                        </div>
-                        <input type="range" id="fontSizeSlider" min="18" max="64" step="2" value="28" class="w-full cursor-pointer">
-                    </div>
-
-                    <!-- Vitesse de lecture -->
-                    <div class="pt-4 border-t border-[#333333] flex flex-col gap-2">
-                        <div class="flex justify-between items-center">
-                            <label for="rateSlider" class="font-bold text-white text-xl flex items-center gap-2">
-                                Vitesse de lecture
-                                <svg class="w-5 h-5 text-[#FFD600]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5"/><path d="M9 2h6"/></svg>
-                            </label>
-                            <span id="rateValue" class="font-extrabold text-[#FFD600] text-xl">1.0x</span>
-                        </div>
-                        <input type="range" id="rateSlider" min="0.7" max="1.5" step="0.05" value="1.0" class="w-full cursor-pointer">
-                    </div>
-
-                    <!-- Voix de lecture -->
-                    <div class="pt-4 border-t border-[#333333] flex flex-col gap-4">
-                        <h3 class="font-bold text-white text-xl flex items-center gap-2">
-                            Voix de lecture
-                            <svg class="w-5 h-5 text-[#FFD600]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>
-                        </h3>
-                        <label class="flex items-start gap-3 p-3.5 rounded-2xl bg-[#111111] border border-[#444444] cursor-pointer">
-                            <input type="radio" name="ttsEngine" value="piper" id="radioPiper" checked class="w-6 h-6 mt-1 accent-[#FFD600] cursor-pointer">
-                            <div class="w-full">
-                                <div id="labelPiperTitle" class="font-extrabold text-[#FFD600]">Voix Piper UPMC (recommandée)</div>
-                                <div class="text-sm text-[#CCCCCC]">Voix naturelle locale, sans crédit ni abonnement.</div>
-                                <button id="btnTestPiper" type="button" class="mt-2.5 px-4 py-2 rounded-xl bg-[#222222] text-[#FFD600] border border-[#FFD600] text-sm font-bold cursor-pointer">Tester la voix Piper</button>
+                        <!-- SLIDE 1 : GESTION DES AUDIOS & FILS DE LECTURE -->
+                        <section class="slide-panel px-4 py-5 flex flex-col gap-4">
+                            <div class="flex items-center justify-between gap-2">
+                                <h2 class="text-xl font-black text-[#FFD600] tracking-wide">Fils de lecture</h2>
+                                <button id="btnCreateThread" type="button" class="px-4 py-2 rounded-xl bg-[#FFD600] hover:bg-[#FFE44D] text-black font-extrabold text-sm flex items-center gap-1.5 tap-active cursor-pointer">
+                                    <span class="text-lg leading-none">+</span> Créer un fil
+                                </button>
                             </div>
-                        </label>
-                        <label class="flex items-start gap-3 p-3.5 rounded-2xl bg-[#111111] border border-[#444444] cursor-pointer">
-                            <input type="radio" name="ttsEngine" value="native" id="radioNative" class="w-6 h-6 mt-1 accent-[#FFD600] cursor-pointer">
-                            <div class="w-full">
-                                <div id="labelNativeTitle" class="font-extrabold text-white">Voix du téléphone</div>
-                                <div class="text-sm text-[#CCCCCC] mb-2">Synthèse vocale intégrée à votre appareil (Français).</div>
-                                <select id="voiceSelect" class="w-full p-2.5 rounded-xl bg-black text-white border border-[#666666] text-base">
-                                    <option value="">Voix par défaut du système</option>
-                                </select>
-                                <button id="btnTestVoice" type="button" class="mt-2.5 px-4 py-2 rounded-xl bg-[#222222] text-[#FFD600] border border-[#FFD600] text-sm font-bold cursor-pointer">Tester la voix</button>
+
+                            <!-- Liste dynamique des fils de lecture -->
+                            <div id="threadsContainer" class="flex flex-col gap-4"></div>
+
+                            <!-- Actions rapides -->
+                            <div class="pt-2 border-t border-[#2E2E2E] flex flex-col gap-2.5 pb-6">
+                                <button id="btnSampleText" type="button" class="w-full min-h-[48px] px-4 py-2.5 rounded-xl bg-[#1A1A1A] hover:bg-[#2A2A2A] text-[#FFD600] border border-[#FFD600] font-bold text-base cursor-pointer">Recharger le texte d'exemple</button>
                             </div>
-                        </label>
-                    </div>
+                        </section>
 
-                    <!-- Clé API GEMINI -->
-                    <div class="pt-4 border-t border-[#333333] flex flex-col gap-3 pb-8">
-                        <h3 class="font-bold text-white text-xl flex items-center gap-2">
-                            Clé API GEMINI
-                            <svg class="w-5 h-5 text-[#FFD600]" viewBox="0 0 24 24" fill="currentColor"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
-                        </h3>
-                        <input type="password" id="geminiApiKey" placeholder="Clé API Google Gemini (AIza...)" autocomplete="off" class="w-full p-3 rounded-xl bg-black text-white border-2 border-[#666666] text-base focus:border-[#FFD600]">
-
-                        <label class="flex items-start gap-3 p-3.5 rounded-2xl bg-[#111111] border border-[#444444] cursor-pointer">
-                            <input type="checkbox" id="useGeminiApi" class="w-6 h-6 mt-1 shrink-0 accent-[#FFD600] cursor-pointer">
-                            <div class="flex flex-col gap-1">
-                                <span class="font-extrabold text-white">Analyse du texte avec Gemini (OCR)</span>
-                                <span class="text-sm text-[#CCCCCC]"><strong class="text-[#FFD600]">Recommandé :</strong> qualité nettement supérieure sur les photos, les colonnes de magazines et les mots coupés (repli automatique sur Tesseract gratuit si besoin).</span>
-                            </div>
-                        </label>
-
-                        <label class="flex items-start gap-3 p-3.5 rounded-2xl bg-[#111111] border border-[#444444] cursor-pointer">
-                            <input type="checkbox" id="useGeminiTts" class="w-6 h-6 mt-1 shrink-0 accent-[#FFD600] cursor-pointer">
-                            <div class="flex flex-col gap-1 w-full">
-                                <div class="flex flex-wrap items-center justify-between gap-2">
-                                    <span class="font-extrabold text-white">Voix Gemini (Audio)</span>
-                                    <span id="geminiTtsQuotaBadge" class="hidden px-2 py-0.5 rounded-md bg-[#222222] border border-[#FFD600]/60 text-xs font-bold text-[#FFD600]"></span>
+                        <!-- SLIDE 2 : PARAMÉTRAGE -->
+                        <section class="slide-panel px-5 py-5 flex flex-col gap-6 text-lg">
+                            <!-- Taille du texte -->
+                            <div class="flex flex-col gap-2">
+                                <div class="flex justify-between items-center">
+                                    <label for="fontSizeSlider" class="font-bold text-white text-xl flex items-center gap-2">
+                                        Taille du texte
+                                        <svg class="w-5 h-5 text-[#FFD600]" viewBox="0 0 24 24" fill="currentColor"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zM8 13h8v2H8v-2zm0 4h8v2H8v-2zm5-9V3.5L18.5 9H13z"/></svg>
+                                    </label>
+                                    <span id="fontSizeValue" class="font-extrabold text-[#FFD600] text-xl">28px</span>
                                 </div>
-                                <span class="text-sm text-[#CCCCCC]"><strong class="text-[#FF9F43]">Attention :</strong> voix plus naturelles et chaleureuses, mais limitées à 10 conversions audio par jour avec la clé gratuite.</span>
+                                <input type="range" id="fontSizeSlider" min="18" max="64" step="2" value="28" class="w-full cursor-pointer">
                             </div>
-                        </label>
-                    </div>
-                </section>
 
-                <!-- SLIDE 3 : CONSOLE DE DÉBOGAGE -->
-                <section class="slide-panel px-5 py-6 flex flex-col gap-4">
-                    <h2 class="font-black text-white text-2xl flex items-center gap-2">
-                        Console de débogage
-                        <svg class="w-6 h-6 text-[#FFD600]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M22.7 19l-9.1-9.1c.9-2.3.4-5-1.5-6.9-2-2-5-2.4-7.4-1.3L9 6 6 9 1.6 4.7C.4 7.1.9 10.1 2.9 12.1c1.9 1.9 4.6 2.4 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.5-.4.5-1.1.1-1.4z"/></svg>
-                    </h2>
-
-                    <!-- Journal -->
-                    <div class="rounded-2xl bg-[#111111] border-2 border-[#444444] p-4 flex flex-col gap-3">
-                        <p id="statusMessage" class="text-lg font-bold text-[#FFD600] break-words">Initialisation...</p>
-                        <div class="flex items-center justify-between pt-2 border-t border-[#2E2E2E]">
-                            <span class="text-xs font-bold text-[#BBBBBB] uppercase tracking-wide">Historique des étapes</span>
-                            <div class="flex gap-2">
-                                <button id="btnCopyLog" type="button" class="px-3.5 py-1.5 rounded-lg bg-[#FFD600] text-black font-bold text-sm cursor-pointer">Copier</button>
-                                <button id="btnClearLog" type="button" class="px-3.5 py-1.5 rounded-lg bg-[#1A1A1A] text-white border border-[#666666] font-bold text-sm cursor-pointer">Effacer</button>
+                            <!-- Vitesse de lecture -->
+                            <div class="pt-4 border-t border-[#333333] flex flex-col gap-2">
+                                <div class="flex justify-between items-center">
+                                    <label for="rateSlider" class="font-bold text-white text-xl flex items-center gap-2">
+                                        Vitesse de lecture
+                                        <svg class="w-5 h-5 text-[#FFD600]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5"/><path d="M9 2h6"/></svg>
+                                    </label>
+                                    <span id="rateValue" class="font-extrabold text-[#FFD600] text-xl">1.0x</span>
+                                </div>
+                                <input type="range" id="rateSlider" min="0.7" max="1.5" step="0.05" value="1.0" class="w-full cursor-pointer">
                             </div>
-                        </div>
-                        <div id="statusLog" class="max-h-56 overflow-y-auto text-xs font-mono space-y-1.5 text-[#CCCCCC] bg-black/70 rounded-xl p-3 border border-[#2A2A2A]"></div>
+
+                            <!-- Voix de lecture -->
+                            <div class="pt-4 border-t border-[#333333] flex flex-col gap-4">
+                                <h3 class="font-bold text-white text-xl flex items-center gap-2">
+                                    Voix de lecture
+                                    <svg class="w-5 h-5 text-[#FFD600]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>
+                                </h3>
+                                <label class="flex items-start gap-3 p-3.5 rounded-2xl bg-[#111111] border border-[#444444] cursor-pointer">
+                                    <input type="radio" name="ttsEngine" value="piper" id="radioPiper" checked class="w-6 h-6 mt-1 accent-[#FFD600] cursor-pointer">
+                                    <div class="w-full">
+                                        <div id="labelPiperTitle" class="font-extrabold text-[#FFD600]">Voix Piper UPMC (recommandée)</div>
+                                        <div class="text-sm text-[#CCCCCC]">Voix naturelle locale, sans crédit ni abonnement.</div>
+                                        <button id="btnTestPiper" type="button" class="mt-2.5 px-4 py-2 rounded-xl bg-[#222222] text-[#FFD600] border border-[#FFD600] text-sm font-bold cursor-pointer">Tester la voix Piper</button>
+                                    </div>
+                                </label>
+                                <label class="flex items-start gap-3 p-3.5 rounded-2xl bg-[#111111] border border-[#444444] cursor-pointer">
+                                    <input type="radio" name="ttsEngine" value="native" id="radioNative" class="w-6 h-6 mt-1 accent-[#FFD600] cursor-pointer">
+                                    <div class="w-full">
+                                        <div id="labelNativeTitle" class="font-extrabold text-white">Voix du téléphone</div>
+                                        <div class="text-sm text-[#CCCCCC] mb-2">Synthèse vocale intégrée à votre appareil (Français).</div>
+                                        <select id="voiceSelect" class="w-full p-2.5 rounded-xl bg-black text-white border border-[#666666] text-base">
+                                            <option value="">Voix par défaut du système</option>
+                                        </select>
+                                        <button id="btnTestVoice" type="button" class="mt-2.5 px-4 py-2 rounded-xl bg-[#222222] text-[#FFD600] border border-[#FFD600] text-sm font-bold cursor-pointer">Tester la voix</button>
+                                    </div>
+                                </label>
+                            </div>
+
+                            <!-- Clé API GEMINI -->
+                            <div class="pt-4 border-t border-[#333333] flex flex-col gap-3 pb-8">
+                                <h3 class="font-bold text-white text-xl flex items-center gap-2">
+                                    Clé API GEMINI
+                                    <svg class="w-5 h-5 text-[#FFD600]" viewBox="0 0 24 24" fill="currentColor"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
+                                </h3>
+                                <input type="password" id="geminiApiKey" placeholder="Clé API Google Gemini (AIza...)" autocomplete="off" class="w-full p-3 rounded-xl bg-black text-white border-2 border-[#666666] text-base focus:border-[#FFD600]">
+
+                                <label class="flex items-start gap-3 p-3.5 rounded-2xl bg-[#111111] border border-[#444444] cursor-pointer">
+                                    <input type="checkbox" id="useGeminiApi" class="w-6 h-6 mt-1 shrink-0 accent-[#FFD600] cursor-pointer">
+                                    <div class="flex flex-col gap-1">
+                                        <span class="font-extrabold text-white">Analyse du texte avec Gemini (OCR)</span>
+                                        <span class="text-sm text-[#CCCCCC]"><strong class="text-[#FFD600]">Recommandé :</strong> qualité nettement supérieure sur les photos, les colonnes de magazines et les mots coupés (repli automatique sur Tesseract gratuit si besoin).</span>
+                                    </div>
+                                </label>
+
+                                <label class="flex items-start gap-3 p-3.5 rounded-2xl bg-[#111111] border border-[#444444] cursor-pointer">
+                                    <input type="checkbox" id="useGeminiTts" class="w-6 h-6 mt-1 shrink-0 accent-[#FFD600] cursor-pointer">
+                                    <div class="flex flex-col gap-1 w-full">
+                                        <div class="flex flex-wrap items-center justify-between gap-2">
+                                            <span class="font-extrabold text-white">Voix Gemini (Audio)</span>
+                                            <span id="geminiTtsQuotaBadge" class="hidden px-2 py-0.5 rounded-md bg-[#222222] border border-[#FFD600]/60 text-xs font-bold text-[#FFD600]"></span>
+                                        </div>
+                                        <span class="text-sm text-[#CCCCCC]"><strong class="text-[#FF9F43]">Attention :</strong> voix plus naturelles et chaleureuses, mais limitées à 10 conversions audio par jour avec la clé gratuite.</span>
+                                    </div>
+                                </label>
+                            </div>
+                        </section>
+
+                        <!-- SLIDE 3 : CONSOLE DE DÉBOGAGE -->
+                        <section class="slide-panel px-5 py-6 flex flex-col gap-4">
+                            <h2 class="font-black text-white text-2xl flex items-center gap-2">
+                                Console de débogage
+                                <svg class="w-6 h-6 text-[#FFD600]" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M22.7 19l-9.1-9.1c.9-2.3.4-5-1.5-6.9-2-2-5-2.4-7.4-1.3L9 6 6 9 1.6 4.7C.4 7.1.9 10.1 2.9 12.1c1.9 1.9 4.6 2.4 6.9 1.5l9.1 9.1c.4.4 1 .4 1.4 0l2.3-2.3c.5-.4.5-1.1.1-1.4z"/></svg>
+                            </h2>
+
+                            <!-- Journal -->
+                            <div class="rounded-2xl bg-[#111111] border-2 border-[#444444] p-4 flex flex-col gap-3">
+                                <p id="statusMessage" class="text-lg font-bold text-[#FFD600] break-words">Initialisation...</p>
+                                <div class="flex items-center justify-between pt-2 border-t border-[#2E2E2E]">
+                                    <span class="text-xs font-bold text-[#BBBBBB] uppercase tracking-wide">Historique des étapes</span>
+                                    <div class="flex gap-2">
+                                        <button id="btnCopyLog" type="button" class="px-3.5 py-1.5 rounded-lg bg-[#FFD600] text-black font-bold text-sm cursor-pointer">Copier</button>
+                                        <button id="btnClearLog" type="button" class="px-3.5 py-1.5 rounded-lg bg-[#1A1A1A] text-white border border-[#666666] font-bold text-sm cursor-pointer">Effacer</button>
+                                    </div>
+                                </div>
+                                <div id="statusLog" class="max-h-56 overflow-y-auto text-xs font-mono space-y-1.5 text-[#CCCCCC] bg-black/70 rounded-xl p-3 border border-[#2A2A2A]"></div>
+                            </div>
+
+                            <!-- Outil : Vérifier / Supprimer les perles orphelines -->
+                            <div class="rounded-2xl bg-[#111111] border-2 border-[#444444] p-4 flex flex-col gap-3">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-sm font-black text-[#FFD600] uppercase tracking-wide">Cache &amp; données orphelines</span>
+                                    <button id="btnScanOrphans" type="button" class="px-3.5 py-1.5 rounded-lg bg-[#FFD600] text-black font-bold text-sm cursor-pointer tap-active">Vérifier</button>
+                                </div>
+                                <p class="text-xs text-[#BBBBBB]">
+                                    Recherche les anciens fichiers audio (<code class="text-[#FFD600]">IndexedDB</code>) et résidus de texte qui ne correspondent plus à aucun fil de lecture actuel.
+                                </p>
+                                <div id="orphanReport" class="hidden max-h-40 overflow-y-auto text-xs font-mono space-y-1 text-[#CCCCCC] bg-black/70 rounded-xl p-3 border border-[#2A2A2A]"></div>
+                                <button id="btnDeleteOrphans" type="button" class="hidden w-full py-2.5 rounded-xl bg-[#FF6B6B] hover:bg-[#FF8585] text-black font-black text-sm cursor-pointer tap-active">
+                                    Supprimer les données orphelines
+                                </button>
+                            </div>
+
+                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.0-piper — En-tête unique, sélection par plage &amp; jauge par perle</p>
+                        </section>
+
                     </div>
-
-                    <!-- Outil : Vérifier / Supprimer les perles orphelines -->
-                    <div class="rounded-2xl bg-[#111111] border-2 border-[#444444] p-4 flex flex-col gap-3">
-                        <div class="flex items-center justify-between gap-2">
-                            <span class="text-sm font-black text-[#FFD600] uppercase tracking-wide">Cache &amp; données orphelines</span>
-                            <button id="btnScanOrphans" type="button" class="px-3.5 py-1.5 rounded-lg bg-[#FFD600] text-black font-bold text-sm cursor-pointer tap-active">Vérifier</button>
-                        </div>
-                        <p class="text-xs text-[#BBBBBB]">
-                            Recherche les anciens fichiers audio (<code class="text-[#FFD600]">IndexedDB</code>) et résidus de texte qui ne correspondent plus à aucun fil de lecture actuel.
-                        </p>
-                        <div id="orphanReport" class="hidden max-h-40 overflow-y-auto text-xs font-mono space-y-1 text-[#CCCCCC] bg-black/70 rounded-xl p-3 border border-[#2A2A2A]"></div>
-                        <button id="btnDeleteOrphans" type="button" class="hidden w-full py-2.5 rounded-xl bg-[#FF6B6B] hover:bg-[#FF8585] text-black font-black text-sm cursor-pointer tap-active">
-                            Supprimer les données orphelines
-                        </button>
-                    </div>
-
-                    <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.0-piper — Sélection par plage, jauge par perle &amp; OCR page par page</p>
-                </section>
-
-            </div>
-        </div>
+                </div>
             </div>
         </div>
     </div>
@@ -442,8 +427,9 @@
             const PIPER_VOICE_ID = 'fr_FR-upmc-medium';
             const CHUNK_TARGET_LEN = 240;
 
-            const btnOpenMenu = document.getElementById('btnOpenMenu');
-            const btnCloseMenu = document.getElementById('btnCloseMenu');
+            const btnToggleMenu = document.getElementById('btnToggleMenu');
+            const iconMenuBurger = document.getElementById('iconMenuBurger');
+            const iconMenuClose = document.getElementById('iconMenuClose');
             const settingsModal = document.getElementById('settingsModal');
             const galleryInput = document.getElementById('galleryInput');
             const cameraInput = document.getElementById('cameraInput');
@@ -502,6 +488,25 @@
             const useGeminiTtsCheckbox = document.getElementById('useGeminiTts');
             const geminiTtsQuotaBadge = document.getElementById('geminiTtsQuotaBadge');
             const geminiApiKeyInput = document.getElementById('geminiApiKey');
+
+            // --- Menu unique (Burger <-> Croix) ---
+            function setMenuOpen(open) {
+                settingsModal.classList.toggle('hidden', !open);
+                iconMenuBurger.classList.toggle('hidden', open);
+                iconMenuClose.classList.toggle('hidden', !open);
+                btnToggleMenu.setAttribute('aria-expanded', open ? 'true' : 'false');
+                btnToggleMenu.setAttribute('aria-label', open ? 'Fermer le menu' : 'Ouvrir la gestion des audios et les paramètres');
+                if (open) {
+                    stopPlayback(false);
+                    saveThreads();
+                    goToSlide(0);
+                    renderThreads();
+                }
+            }
+
+            btnToggleMenu.addEventListener('click', () => {
+                setMenuOpen(settingsModal.classList.contains('hidden'));
+            });
 
             // --- Navigation par slides horizontales ---
             let currentSlideIndex = 0;
@@ -610,21 +615,21 @@
                 const sampleHash = simpleHash(SAMPLE_TEXT.trim());
                 valid.add(sampleHash);
                 valid.add(`gemtts_${sampleHash}`);
-            const btnToggleMenu = document.getElementById('btnToggleMenu');
-            const iconMenuBurger = document.getElementById('iconMenuBurger');
-            const iconMenuClose = document.getElementById('iconMenuClose');
-            const settingsModal = document.getElementById('settingsModal');
+                return valid;
+            }
 
-            function setMenuOpen(open) {
-                settingsModal.classList.toggle('hidden', !open);
-                iconMenuBurger.classList.toggle('hidden', open);
-                iconMenuClose.classList.toggle('hidden', !open);
-                btnToggleMenu.setAttribute('aria-expanded', open ? 'true' : 'false');
-                btnToggleMenu.setAttribute('aria-label', open ? 'Fermer le menu' : 'Ouvrir la gestion des audios et les paramètres');
-                if (open) {
-                    stopPlayback(false);
+            function syncActiveThreadAudioStatus(isAudioReady) {
+                const t = getActiveThread();
+                if (!t) return;
+                let changed = false;
+                t.pearls.forEach(p => {
+                    if (isAudioReady && p.status === 'text') {
+                        p.status = 'audio';
+                        changed = true;
+                    }
+                });
+                if (changed) {
                     saveThreads();
-                    goToSlide(0);
                     renderThreads();
                 }
             }
@@ -801,10 +806,7 @@
                         savePosition();
                         setMenuOpen(false);
                         startPreparation(false);
-            // Bouton unique Burger / Croix dans l'en-tête partagé
-            btnToggleMenu.addEventListener('click', () => {
-                setMenuOpen(settingsModal.classList.contains('hidden'));
-            });
+                    });
                 });
                 threadsContainer.querySelectorAll('[data-import-thread]').forEach(btn => {
                     btn.addEventListener('click', () => {
@@ -1553,16 +1555,6 @@
                 else if (currentAudio && isPaused) { currentAudio.play(); isPaused = false; updatePlayIcons(true); startSmoothScrollLoop(); }
                 else playPiperChunk(currentChunkIndex, currentChunkTime, null);
             });
-
-            // Arrêt automatique de la lecture à l'ouverture du menu des fils
-            btnOpenMenu.addEventListener('click', () => {
-                stopPlayback(false);
-                saveThreads();
-                settingsModal.classList.remove('hidden');
-                goToSlide(0);
-                renderThreads();
-            });
-            btnCloseMenu.addEventListener('click', () => settingsModal.classList.add('hidden'));
 
             function updateVoiceSelectionColors() {
                 const isPiper = radioPiper.checked;
