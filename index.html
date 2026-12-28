@@ -391,7 +391,7 @@
                         </button>
                     </div>
 
-                    <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.8.7-piper — Nettoyage des orphelins (Débogage)</p>
+                    <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.8.8-piper — Protection des audios partagés</p>
                 </section>
 
             </div>
@@ -810,6 +810,7 @@
             btnConfirmDeleteThread.addEventListener('click', async () => {
                 if (pendingDeleteThreadId) {
                     const threadToDelete = threads.find(t => t.id === pendingDeleteThreadId && !t.isDefault);
+                    const remainingThreads = threads.filter(t => t.id !== pendingDeleteThreadId || t.isDefault);
                     if (threadToDelete) {
                         const valid = threadToDelete.pearls.filter(p => p.text);
                         if (valid.length) {
@@ -817,12 +818,20 @@
                             if (combined) {
                                 const piperHash = simpleHash(combined);
                                 const geminiHash = `gemtts_${piperHash}`;
-                                await deleteChunksByHash(piperHash);
-                                await deleteChunksByHash(geminiHash);
+                                const isShared = remainingThreads.some(t => {
+                                    const otherValid = t.pearls.filter(p => p.text);
+                                    if (!otherValid.length) return false;
+                                    const otherCombined = otherValid.map(p => p.text).join('\n\n').trim();
+                                    return otherCombined && simpleHash(otherCombined) === piperHash;
+                                });
+                                if (!isShared) {
+                                    await deleteChunksByHash(piperHash);
+                                    await deleteChunksByHash(geminiHash);
+                                }
                             }
                         }
                     }
-                    threads = threads.filter(t => t.id !== pendingDeleteThreadId || t.isDefault);
+                    threads = remainingThreads;
                     if (!threads.some(t => t.id === activeThreadId)) activeThreadId = threads[0].id;
                     saveThreads();
                     renderThreads();
