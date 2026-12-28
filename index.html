@@ -174,7 +174,7 @@
 
     <!-- ÉCRAN PRINCIPAL : MODE LISEUSE -->
     <div class="w-full h-full max-w-xl mx-auto flex flex-col border-x-0 sm:border-x-4 border-white/20">
-        <!-- EN-TÊTE JAUNE UNIQUE PARTAGÉ : LOGO + LISEUSE + VERSION à gauche, BURGER / CROIX à droite -->
+        <!-- EN-TÊTE JAUNE UNIQUE PARTAGÉ : LOGO + LISEUSE + VERSION alignée en bas du titre à gauche, BURGER / CROIX à droite -->
         <header class="relative z-[60] h-[11%] min-h-[68px] flex items-center justify-between border-b-4 border-black bg-[#FFD600] text-black shrink-0">
             <div class="flex items-center justify-start gap-2.5 pl-3 select-none">
                 <svg class="w-14 h-14 sm:w-16 sm:h-16 shrink-0" viewBox="170 280 960 760" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
@@ -183,8 +183,10 @@
                         <path d="M8535 9810 c-216 -25 -430 -108 -596 -230 -83 -62 -232 -216 -287 -297 -205 -301 -257 -681 -142 -1025 128 -382 457 -695 830 -791 209 -54 391 -56 600 -6 516 123 900 617 900 1157 0 546 -375 1029 -903 1162 -127 32 -285 44 -402 30z m-148 -511 c76 -36 134 -100 164 -178 30 -79 24 -194 -14 -268 -32 -63 -95 -125 -157 -156 -37 -18 -62 -22 -140 -22 -84 0 -101 3 -148 28 -134 70 -207 213 -181 354 41 224 271 341 476 242z"/>
                     </g>
                 </svg>
-                <h1 class="text-3xl sm:text-4xl font-black tracking-widest uppercase">LISEUSE</h1>
-                <span class="text-xs font-extrabold tracking-normal opacity-75 self-end mb-1.5">v3.9.0</span>
+                <div class="flex items-baseline gap-2">
+                    <h1 class="text-3xl sm:text-4xl font-black tracking-widest uppercase leading-none">LISEUSE</h1>
+                    <span class="text-xs font-extrabold tracking-normal opacity-75 leading-none">v3.9.1</span>
+                </div>
             </div>
             <button id="btnToggleMenu" type="button" aria-label="Ouvrir la gestion des audios et les paramètres" aria-expanded="false" class="h-full aspect-square flex items-center justify-center border-l-4 border-black text-black hover:bg-[#FFE44D] tap-active cursor-pointer shrink-0">
                 <svg id="iconMenuBurger" class="w-10 h-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round">
@@ -378,7 +380,7 @@
                                 </button>
                             </div>
 
-                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.0-piper — En-tête unique, sélection par plage &amp; jauge par perle</p>
+                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.1-piper — Suppression de pages par sélection &amp; alignement version</p>
                         </section>
 
                     </div>
@@ -408,6 +410,18 @@
             <div class="flex gap-3 justify-end pt-1">
                 <button id="btnCancelDeleteThread" type="button" class="px-4 py-2 rounded-xl bg-[#1A1A1A] border border-[#666666] text-white font-bold cursor-pointer">Annuler</button>
                 <button id="btnConfirmDeleteThread" type="button" class="px-5 py-2 rounded-xl bg-[#FF6B6B] text-black font-black cursor-pointer">Supprimer</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MINI MODALE : SUPPRIMER LES PAGES SÉLECTIONNÉES (sans supprimer le fil) -->
+    <div id="deleteSelectionModal" class="hidden fixed inset-0 z-[70] bg-black/85 flex items-center justify-center p-5">
+        <div class="w-full max-w-sm rounded-2xl bg-[#111111] border-2 border-[#FF6B6B] p-5 flex flex-col gap-4">
+            <h3 class="text-xl font-black text-[#FF6B6B]">Supprimer les pages sélectionnées ?</h3>
+            <p id="deleteSelectionMsg" class="text-sm text-[#DDDDDD]">Seules les pages sélectionnées seront retirées ; le fil sera conservé.</p>
+            <div class="flex gap-3 justify-end pt-1">
+                <button id="btnCancelDeleteSelection" type="button" class="px-4 py-2 rounded-xl bg-[#1A1A1A] border border-[#666666] text-white font-bold cursor-pointer">Annuler</button>
+                <button id="btnConfirmDeleteSelection" type="button" class="px-5 py-2 rounded-xl bg-[#FF6B6B] text-black font-black cursor-pointer">Supprimer</button>
             </div>
         </div>
     </div>
@@ -453,6 +467,11 @@
             const deleteThreadMsg = document.getElementById('deleteThreadMsg');
             const btnCancelDeleteThread = document.getElementById('btnCancelDeleteThread');
             const btnConfirmDeleteThread = document.getElementById('btnConfirmDeleteThread');
+
+            const deleteSelectionModal = document.getElementById('deleteSelectionModal');
+            const deleteSelectionMsg = document.getElementById('deleteSelectionMsg');
+            const btnCancelDeleteSelection = document.getElementById('btnCancelDeleteSelection');
+            const btnConfirmDeleteSelection = document.getElementById('btnConfirmDeleteSelection');
 
             const textScrollArea = document.getElementById('textScrollArea');
             const readerText = document.getElementById('readerText');
@@ -736,6 +755,13 @@
                         </button>
                     ` : '';
 
+                    // Bouton corbeille rouge pour supprimer uniquement les pages sélectionnées
+                    const deleteSelBtnHtml = (thread.open && sel) ? `
+                        <button type="button" data-delete-selection="${thread.id}" aria-label="Supprimer les pages sélectionnées" title="Supprimer les pages sélectionnées" class="h-9 w-9 rounded-xl bg-[#2A1515] hover:bg-[#3F1D1D] border border-[#FF6B6B]/70 text-[#FF6B6B] flex items-center justify-center tap-active cursor-pointer shrink-0">
+                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
+                        </button>
+                    ` : '';
+
                     const deleteBtn = thread.isDefault ? '' : `
                         <button type="button" data-delete-thread="${thread.id}" aria-label="Supprimer le fil ${thread.name}" class="p-1.5 rounded-lg text-[#FF6B6B] hover:bg-[#2A1515] cursor-pointer" title="Supprimer ce fil">
                             <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
@@ -753,6 +779,7 @@
                             </button>
                             <div class="flex items-center gap-1.5 shrink-0">
                                 ${playBtnHtml}
+                                ${deleteSelBtnHtml}
                                 ${deleteBtn}
                                 <button type="button" data-toggle-thread="${thread.id}" class="p-1 cursor-pointer">${chevron}</button>
                             </div>
@@ -806,6 +833,15 @@
                         savePosition();
                         setMenuOpen(false);
                         startPreparation(false);
+                    });
+                });
+                threadsContainer.querySelectorAll('[data-delete-selection]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const sel = getSelectionRange(btn.dataset.deleteSelection);
+                        if (!sel) return;
+                        const count = sel.end - sel.start + 1;
+                        deleteSelectionMsg.textContent = `Supprimer la sélection (${count} page${count > 1 ? 's' : ''}) ? Le fil sera conservé.`;
+                        deleteSelectionModal.classList.remove('hidden');
                     });
                 });
                 threadsContainer.querySelectorAll('[data-import-thread]').forEach(btn => {
@@ -905,6 +941,55 @@
                 }
                 pendingDeleteThreadId = null;
                 deleteThreadModal.classList.add('hidden');
+            });
+
+            btnCancelDeleteSelection.addEventListener('click', () => deleteSelectionModal.classList.add('hidden'));
+            btnConfirmDeleteSelection.addEventListener('click', async () => {
+                if (selectionThreadId) {
+                    const t = threads.find(x => x.id === selectionThreadId);
+                    const sel = getSelectionRange(selectionThreadId);
+                    if (t && sel) {
+                        const oldValid = t.pearls.filter(p => p.text);
+                        const oldCombined = oldValid.map(p => p.text).join('\n\n').trim();
+                        const oldPiperHash = oldCombined ? simpleHash(oldCombined) : null;
+
+                        t.pearls.splice(sel.start, sel.end - sel.start + 1);
+                        const removedCount = sel.end - sel.start + 1;
+                        clearSelection();
+                        saveThreads();
+
+                        // Nettoyage de l'ancien audio s'il n'est plus partagé par un autre fil
+                        if (oldPiperHash) {
+                            const stillUsed = threads.some(other => {
+                                const ov = other.pearls.filter(p => p.text);
+                                if (!ov.length) return false;
+                                const oc = ov.map(p => p.text).join('\n\n').trim();
+                                return oc && simpleHash(oc) === oldPiperHash;
+                            });
+                            if (!stillUsed) {
+                                await deleteChunksByHash(oldPiperHash);
+                                await deleteChunksByHash(`gemtts_${oldPiperHash}`);
+                            }
+                        }
+
+                        // Mettre à jour le texte affiché si c'est le fil actif
+                        if (t.id === activeThreadId) {
+                            const remainingText = t.pearls.filter(p => p.text).map(p => p.text).join('\n\n').trim();
+                            currentText = remainingText;
+                            readerText.textContent = remainingText || 'Aucune page dans ce fil.';
+                            currentChunkIndex = 0;
+                            currentChunkTime = 0;
+                            textScrollArea.scrollTop = 0;
+                            targetScrollTop = 0;
+                            savePosition();
+                            if (remainingText) startPreparation(false);
+                            else setButtonProgress(0, false);
+                        }
+                        renderThreads();
+                        setStatus(`${removedCount} page${removedCount > 1 ? 's' : ''} supprimée${removedCount > 1 ? 's' : ''} du fil « ${t.name} ».`);
+                    }
+                }
+                deleteSelectionModal.classList.add('hidden');
             });
 
             // --- État global audio ---
