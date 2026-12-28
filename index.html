@@ -74,7 +74,7 @@
             white-space: pre-wrap;
             word-break: break-word;
             line-height: 1.48;
-            padding: 20px 22px 48px 22px;
+            padding: 42% 22px 42% 22px;
             margin: 0;
         }
 
@@ -116,12 +116,13 @@
             color: #FFD600;
             font-size: 13px;
             font-weight: 700;
-            padding: 7px 14px;
-            text-align: center;
             white-space: nowrap;
             overflow: hidden;
-            text-overflow: ellipsis;
         }
+
+        /* Masquer la scrollbar horizontale des mini-perles */
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
         /* Carrousel horizontal des paramètres */
         #slidesTrack {
@@ -172,10 +173,10 @@
     <input type="file" id="galleryInput" accept="image/*" multiple class="hidden" aria-label="Importer une ou plusieurs perles depuis la photothèque">
     <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden" aria-label="Capturer une perle avec l'appareil photo">
 
-    <!-- ÉCRAN PRINCIPAL : MODE LISEUSE -->
+    <!-- ÉCRAN PRINCIPAL UNIQUE (EN-TÊTE PARTAGÉ) -->
     <div class="w-full h-full max-w-xl mx-auto flex flex-col border-x-0 sm:border-x-4 border-white/20">
-        <!-- EN-TÊTE JAUNE UNIQUE PARTAGÉ : LOGO + LISEUSE + VERSION alignée en bas du titre à gauche, BURGER / CROIX à droite -->
-        <header class="relative z-[60] h-[11%] min-h-[68px] flex items-center justify-between border-b-4 border-black bg-[#FFD600] text-black shrink-0">
+        <!-- EN-TÊTE JAUNE UNIQUE : LOGO + LISEUSE + v3.9.3 à gauche, BOUTON ☰/× à droite -->
+        <header class="h-[11%] min-h-[68px] flex items-center justify-between border-b-4 border-black bg-[#FFD600] text-black shrink-0 relative z-[60]">
             <div class="flex items-center justify-start gap-2.5 pl-3 select-none">
                 <svg class="w-14 h-14 sm:w-16 sm:h-16 shrink-0" viewBox="170 280 960 760" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
                     <g transform="translate(0,1301.25) scale(0.075,-0.075)" fill="#000000" stroke="none">
@@ -185,10 +186,10 @@
                 </svg>
                 <div class="flex items-baseline gap-2">
                     <h1 class="text-3xl sm:text-4xl font-black tracking-widest uppercase leading-none">LISEUSE</h1>
-                    <span class="text-xs font-extrabold tracking-normal opacity-75 leading-none">v3.9.2</span>
+                    <span class="text-xs font-extrabold tracking-normal opacity-75 leading-none">v3.9.3</span>
                 </div>
             </div>
-            <button id="btnToggleMenu" type="button" aria-label="Ouvrir la gestion des audios et les paramètres" aria-expanded="false" class="h-full aspect-square flex items-center justify-center border-l-4 border-black text-black hover:bg-[#FFE44D] tap-active cursor-pointer shrink-0">
+            <button id="btnToggleMenu" type="button" aria-label="Ouvrir ou fermer le menu" class="h-full aspect-square flex items-center justify-center border-l-4 border-black text-black hover:bg-[#FFE44D] tap-active cursor-pointer shrink-0">
                 <svg id="iconMenuBurger" class="w-10 h-10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round">
                     <line x1="3" y1="6" x2="21" y2="6"></line>
                     <line x1="3" y1="12" x2="21" y2="12"></line>
@@ -201,10 +202,16 @@
             </button>
         </header>
 
-        <!-- ZONE DE CONTENU PARTAGÉE (Liseuse en dessous, Menu plein écran juste sous l'en-tête) -->
+        <!-- ZONE DE CONTENU PARTAGÉE -->
         <div class="relative flex-1 flex flex-col overflow-hidden w-full">
-            <!-- Bandeau d'état en temps réel -->
-            <div id="liveBanner" role="status" aria-live="polite">Initialisation...</div>
+            <!-- Bandeau d'état enrichi : fil actif + mini-perles de progression + message d'état -->
+            <div id="liveBanner" role="status" aria-live="polite" class="flex items-center justify-between gap-2 px-3 py-1.5 shrink-0">
+                <div class="flex items-center gap-2 min-w-0 flex-1">
+                    <span id="bannerThreadTitle" class="text-[#FFD600] font-extrabold text-xs truncate shrink-0 max-w-[42%]"></span>
+                    <div id="bannerMiniPearls" class="flex items-center gap-1 overflow-x-auto no-scrollbar shrink-0"></div>
+                </div>
+                <span id="bannerStatusText" class="text-[11px] font-bold text-[#CCCCCC] truncate text-right flex-1">Initialisation...</span>
+            </div>
 
             <!-- ZONE TEXTE CONTINU VERTICAL -->
             <section id="textScrollArea" class="flex-1 w-full border-b-4 border-white bg-[#0A0A0A]">
@@ -214,7 +221,7 @@
             </section>
 
             <!-- GRAND BOUTON LECTURE / PAUSE -->
-            <button id="btnPlayPause" type="button" data-ready="false" aria-label="Lire ou mettre en pause" class="h-[28%] w-full tap-active cursor-pointer shrink-0">
+            <button id="btnPlayPause" type="button" data-ready="false" aria-label="Lire ou mettre en pause" class="h-[25%] min-h-[120px] w-full tap-active cursor-pointer shrink-0">
                 <div id="playFillBar"></div>
                 <div id="playIconLayer">
                     <svg id="iconPlay" class="w-20 h-20 sm:w-24 sm:h-24 ml-2" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
@@ -222,7 +229,7 @@
                 </div>
             </button>
 
-            <!-- MENU À SLIDES HORIZONTALES (sous l'en-tête unique) -->
+            <!-- MENU À SLIDES HORIZONTALES (SOUS L'EN-TÊTE UNIQUE) -->
             <div id="settingsModal" class="hidden absolute inset-0 z-50 bg-black flex flex-col w-full" role="dialog" aria-modal="true" aria-label="Gestion des audios, paramètres et débogage">
                 <!-- Barre de navigation des slides (flèches jaunes + points) -->
                 <nav class="flex items-center justify-between px-4 py-3 bg-black border-b-2 border-[#FFD600] shrink-0" aria-label="Navigation entre les panneaux">
@@ -260,7 +267,7 @@
                             <!-- Actions rapides -->
                             <div class="pt-2 border-t border-[#2E2E2E] flex flex-col gap-2.5 pb-6">
                                 <button id="btnSampleText" type="button" class="w-full min-h-[48px] px-4 py-2.5 rounded-xl bg-[#1A1A1A] hover:bg-[#2A2A2A] text-[#FFD600] border border-[#FFD600] font-bold text-base cursor-pointer">Recharger le texte d'exemple</button>
-                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.2-piper — Texte centré verticalement au défilement</p>
+                            </div>
                         </section>
 
                         <!-- SLIDE 2 : PARAMÉTRAGE -->
@@ -380,7 +387,7 @@
                                 </button>
                             </div>
 
-                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.1-piper — Suppression de pages par sélection &amp; alignement version</p>
+                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.3-piper — Audio de titre à la création &amp; mini-perles dans le bandeau</p>
                         </section>
 
                     </div>
@@ -414,11 +421,11 @@
         </div>
     </div>
 
-    <!-- MINI MODALE : SUPPRIMER LES PAGES SÉLECTIONNÉES (sans supprimer le fil) -->
+    <!-- MINI MODALE : SUPPRIMER LA SÉLECTION DE PAGES -->
     <div id="deleteSelectionModal" class="hidden fixed inset-0 z-[70] bg-black/85 flex items-center justify-center p-5">
         <div class="w-full max-w-sm rounded-2xl bg-[#111111] border-2 border-[#FF6B6B] p-5 flex flex-col gap-4">
-            <h3 class="text-xl font-black text-[#FF6B6B]">Supprimer les pages sélectionnées ?</h3>
-            <p id="deleteSelectionMsg" class="text-sm text-[#DDDDDD]">Seules les pages sélectionnées seront retirées ; le fil sera conservé.</p>
+            <h3 class="text-xl font-black text-[#FF6B6B]">Supprimer la sélection ?</h3>
+            <p id="deleteSelectionMsg" class="text-sm text-[#DDDDDD]">Les pages sélectionnées seront retirées. Le fil sera conservé.</p>
             <div class="flex gap-3 justify-end pt-1">
                 <button id="btnCancelDeleteSelection" type="button" class="px-4 py-2 rounded-xl bg-[#1A1A1A] border border-[#666666] text-white font-bold cursor-pointer">Annuler</button>
                 <button id="btnConfirmDeleteSelection" type="button" class="px-5 py-2 rounded-xl bg-[#FF6B6B] text-black font-black cursor-pointer">Supprimer</button>
@@ -482,7 +489,9 @@
             const statusLog = document.getElementById('statusLog');
             const btnCopyLog = document.getElementById('btnCopyLog');
             const btnClearLog = document.getElementById('btnClearLog');
-            const liveBanner = document.getElementById('liveBanner');
+            const bannerThreadTitle = document.getElementById('bannerThreadTitle');
+            const bannerMiniPearls = document.getElementById('bannerMiniPearls');
+            const bannerStatusText = document.getElementById('bannerStatusText');
 
             const btnScanOrphans = document.getElementById('btnScanOrphans');
             const orphanReport = document.getElementById('orphanReport');
@@ -508,23 +517,20 @@
             const geminiTtsQuotaBadge = document.getElementById('geminiTtsQuotaBadge');
             const geminiApiKeyInput = document.getElementById('geminiApiKey');
 
-            // --- Menu unique (Burger <-> Croix) ---
+            // --- Menu unique (☰ / ×) ---
             function setMenuOpen(open) {
                 settingsModal.classList.toggle('hidden', !open);
                 iconMenuBurger.classList.toggle('hidden', open);
                 iconMenuClose.classList.toggle('hidden', !open);
-                btnToggleMenu.setAttribute('aria-expanded', open ? 'true' : 'false');
-                btnToggleMenu.setAttribute('aria-label', open ? 'Fermer le menu' : 'Ouvrir la gestion des audios et les paramètres');
                 if (open) {
                     stopPlayback(false);
-                    saveThreads();
                     goToSlide(0);
                     renderThreads();
                 }
             }
-
             btnToggleMenu.addEventListener('click', () => {
-                setMenuOpen(settingsModal.classList.contains('hidden'));
+                const isHidden = settingsModal.classList.contains('hidden');
+                setMenuOpen(isHidden);
             });
 
             // --- Navigation par slides horizontales ---
@@ -574,7 +580,7 @@
                         open: true,
                         isDefault: true,
                         pearls: [
-                            { id: 'p_sample', status: 'text', label: 'Exemple', progress: 0, text: SAMPLE_TEXT }
+                            { id: 'p_sample', status: 'text', label: 'Exemple', text: SAMPLE_TEXT, progress: 0 }
                         ]
                     }
                 ];
@@ -591,22 +597,15 @@
 
             let activeThreadId = localStorage.getItem('liseuse_active_thread') || threads[0].id;
             let pendingDeleteThreadId = null;
+            let pendingDeleteSelectionThreadId = null;
+            // Sélection par plage linéaire : { threadId, start, end }
+            let pearlSelection = { threadId: null, start: null, end: null };
 
-            // Sélection par plage linéaire (1er clic = début, 2e clic = fin)
-            let selectionThreadId = null;
-            let selectionStartIdx = null;
-            let selectionEndIdx = null;
-
-            function getSelectionRange(threadId) {
-                if (selectionThreadId !== threadId || selectionStartIdx === null) return null;
-                const s = selectionStartIdx;
-                const e = selectionEndIdx !== null ? selectionEndIdx : s;
-                return { start: Math.min(s, e), end: Math.max(s, e) };
-            }
-            function clearSelection() {
-                selectionThreadId = null;
-                selectionStartIdx = null;
-                selectionEndIdx = null;
+            function getSelectedRangeForThread(threadId) {
+                if (pearlSelection.threadId !== threadId || pearlSelection.start === null) return null;
+                const a = pearlSelection.start;
+                const b = pearlSelection.end !== null ? pearlSelection.end : a;
+                return { min: Math.min(a, b), max: Math.max(a, b) };
             }
 
             function saveThreads() {
@@ -623,6 +622,10 @@
             function getValidHashesSet() {
                 const valid = new Set();
                 threads.forEach(t => {
+                    // Audio de titre / description du fil
+                    const titleText = [t.name, t.desc].filter(Boolean).join('. ').trim();
+                    if (titleText) valid.add(`title_${simpleHash(titleText)}`);
+
                     const pearls = t.pearls.filter(p => p.text);
                     if (!pearls.length) return;
                     const combined = pearls.map(p => p.text).join('\n\n').trim();
@@ -635,22 +638,6 @@
                 valid.add(sampleHash);
                 valid.add(`gemtts_${sampleHash}`);
                 return valid;
-            }
-
-            function syncActiveThreadAudioStatus(isAudioReady) {
-                const t = getActiveThread();
-                if (!t) return;
-                let changed = false;
-                t.pearls.forEach(p => {
-                    if (isAudioReady && p.status === 'text') {
-                        p.status = 'audio';
-                        changed = true;
-                    }
-                });
-                if (changed) {
-                    saveThreads();
-                    renderThreads();
-                }
             }
 
             // Met à jour la jauge horizontale (0 à 100%) de chaque perle du fil actif
@@ -670,9 +657,39 @@
                     else p.progress = Math.round(((curChar - start) / Math.max(1, p.text.length)) * 100);
                     offset = end + 2;
                 });
+                renderBannerMiniPearls();
             }
 
-            // Vérification légère de la présence en cache pour tous les fils au démarrage
+            // Affiche le nom du fil et les mini-perles de progression dans le bandeau en haut
+            function renderBannerMiniPearls() {
+                const t = getActiveThread();
+                if (!t || !bannerThreadTitle || !bannerMiniPearls) return;
+                bannerThreadTitle.textContent = t.name;
+                const valid = t.pearls.filter(p => p.text);
+                bannerMiniPearls.innerHTML = valid.map((p, idx) => {
+                    const pct = Math.max(0, Math.min(100, Math.round(p.progress || 0)));
+                    return `<span title="Page ${idx + 1} (${pct}%)" class="relative overflow-hidden inline-flex items-center justify-center w-3.5 h-4 rounded-[3px] bg-black border border-[#FFD600]/70 shrink-0">
+                        <span class="absolute inset-0 bg-[#FFD600]" style="clip-path: inset(0 ${100 - pct}% 0 0);"></span>
+                    </span>`;
+                }).join('');
+            }
+
+            function syncActiveThreadAudioStatus(isAudioReady) {
+                const t = getActiveThread();
+                if (!t) return;
+                let changed = false;
+                t.pearls.forEach(p => {
+                    if (isAudioReady && p.status === 'text') {
+                        p.status = 'audio';
+                        changed = true;
+                    }
+                });
+                if (changed) {
+                    saveThreads();
+                    renderThreads();
+                }
+            }
+
             async function verifyAllThreadsAudioCache() {
                 try {
                     const db = await openDB();
@@ -717,50 +734,68 @@
                     .trim();
             }
 
+            function launchThreadOrSelection(thread, range = null) {
+                const validPearls = thread.pearls.filter(x => x.text);
+                if (!validPearls.length) {
+                    setStatus('Aucune page texte disponible dans ce fil.', true);
+                    return;
+                }
+                activeThreadId = thread.id;
+                saveThreads();
+                renderBannerMiniPearls();
+
+                let selectedPearls = validPearls;
+                if (range) {
+                    const subset = [];
+                    for (let i = range.min; i <= range.max && i < thread.pearls.length; i++) {
+                        if (thread.pearls[i] && thread.pearls[i].text) subset.push(thread.pearls[i]);
+                    }
+                    if (subset.length) selectedPearls = subset;
+                }
+
+                const combined = selectedPearls.map(x => x.text).join('\n\n');
+                currentText = combined;
+                readerText.textContent = currentText;
+                currentChunkIndex = 0;
+                currentChunkTime = 0;
+                savePosition();
+                setMenuOpen(false);
+
+                requestAnimationFrame(() => {
+                    ignoreScrollUntil = Date.now() + 200;
+                    textScrollArea.scrollTop = 0;
+                    targetScrollTop = 0;
+                });
+
+                startPreparation(false);
+            }
+
             function renderThreads() {
                 threadsContainer.innerHTML = '';
                 threads.forEach(thread => {
                     const card = document.createElement('div');
                     card.className = `rounded-2xl bg-[#111111] border ${thread.id === activeThreadId ? 'border-[#FFD600]/80' : 'border-[#333333]'} p-4 flex flex-col gap-3`;
 
-                    const sel = getSelectionRange(thread.id);
-                    const hasValidText = thread.pearls.some(p => p.text);
-
                     const chevron = thread.open
                         ? `<svg class="w-6 h-6 text-[#FFD600]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 15l-6-6-6 6"/></svg>`
                         : `<svg class="w-6 h-6 text-[#FFD600]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>`;
 
+                    const sel = getSelectedRangeForThread(thread.id);
+                    const hasSelection = !!sel;
+
                     const pearlsHtml = thread.pearls.length
                         ? thread.pearls.map((p, idx) => {
                             const title = p.status === 'image' ? 'Image en attente' : (p.status === 'text' ? 'Texte converti' : 'Audio prêt');
+                            const isSelected = sel && idx >= sel.min && idx <= sel.max;
                             const pct = Math.max(0, Math.min(100, Math.round(p.progress || 0)));
-                            const inSel = sel && idx >= sel.start && idx <= sel.end;
                             const iconSvg = PEARL_ICONS[p.status] || PEARL_ICONS.text;
-                            const borderCls = inSel ? 'border-2 border-white ring-2 ring-[#FFD600] scale-[1.04]' : 'border border-[#FFD600]/50';
-                            return `<button type="button" data-pearl-idx="${idx}" data-thread-id="${thread.id}" title="${title} (${pct}%)" class="relative overflow-hidden w-11 h-12 rounded-xl bg-black ${borderCls} flex items-center justify-center tap-active cursor-pointer transition-transform">
+                            const selRing = isSelected ? 'ring-2 ring-white ring-offset-2 ring-offset-[#111111]' : '';
+                            return `<button type="button" data-pearl-idx="${idx}" data-thread-id="${thread.id}" title="${title} (${pct}%)" class="relative overflow-hidden w-11 h-12 rounded-xl bg-black border border-[#FFD600]/60 tap-active cursor-pointer ${selRing}">
                                 <span class="absolute inset-0 flex items-center justify-center text-[#FFD600]">${iconSvg}</span>
                                 <span class="absolute inset-0 flex items-center justify-center bg-[#FFD600] text-black pointer-events-none" style="clip-path: inset(0 ${100 - pct}% 0 0);">${iconSvg}</span>
                             </button>`;
                         }).join('')
                         : `<span class="text-xs text-[#777777] italic">Aucune perle pour le moment.</span>`;
-
-                    // Bouton Play intelligent : fil fermé = tout le fil ; fil ouvert + sélection = plage choisie
-                    const playBtnLabel = (thread.open && sel)
-                        ? `Lire ${sel.start + 1}${sel.end > sel.start ? '–' + (sel.end + 1) : ''}`
-                        : '';
-                    const playBtnHtml = hasValidText ? `
-                        <button type="button" data-play-thread="${thread.id}" aria-label="Lire ${thread.name}" class="h-9 px-2.5 rounded-xl bg-[#FFD600] hover:bg-[#FFE44D] text-black font-black text-xs flex items-center gap-1 tap-active cursor-pointer shrink-0">
-                            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
-                            ${playBtnLabel ? `<span>${playBtnLabel}</span>` : ''}
-                        </button>
-                    ` : '';
-
-                    // Bouton corbeille rouge pour supprimer uniquement les pages sélectionnées
-                    const deleteSelBtnHtml = (thread.open && sel) ? `
-                        <button type="button" data-delete-selection="${thread.id}" aria-label="Supprimer les pages sélectionnées" title="Supprimer les pages sélectionnées" class="h-9 w-9 rounded-xl bg-[#2A1515] hover:bg-[#3F1D1D] border border-[#FF6B6B]/70 text-[#FF6B6B] flex items-center justify-center tap-active cursor-pointer shrink-0">
-                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
-                        </button>
-                    ` : '';
 
                     const deleteBtn = thread.isDefault ? '' : `
                         <button type="button" data-delete-thread="${thread.id}" aria-label="Supprimer le fil ${thread.name}" class="p-1.5 rounded-lg text-[#FF6B6B] hover:bg-[#2A1515] cursor-pointer" title="Supprimer ce fil">
@@ -768,18 +803,35 @@
                         </button>
                     `;
 
+                    const playBtnLabel = hasSelection
+                        ? (sel.min === sel.max ? `Lire ${sel.min + 1}` : `Lire ${sel.min + 1}–${sel.max + 1}`)
+                        : 'Lire';
+
+                    const deleteSelBtn = (thread.open && hasSelection) ? `
+                        <button type="button" data-delete-sel-thread="${thread.id}" title="Supprimer la sélection" aria-label="Supprimer les pages sélectionnées" class="p-1.5 rounded-lg bg-[#2A1515] text-[#FF6B6B] border border-[#FF6B6B]/60 hover:bg-[#3E1D1D] tap-active cursor-pointer">
+                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
+                        </button>
+                    ` : '';
+
+                    const smartPlayBtn = `
+                        <button type="button" data-play-thread="${thread.id}" class="px-2.5 py-1 rounded-lg bg-[#FFD600] hover:bg-[#FFE44D] text-black font-black text-xs flex items-center gap-1 tap-active cursor-pointer shrink-0">
+                            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                            <span>${playBtnLabel}</span>
+                        </button>
+                    `;
+
                     card.innerHTML = `
                         <div class="flex items-start justify-between gap-2">
-                            <button type="button" data-toggle-thread="${thread.id}" class="flex items-start gap-2.5 text-left flex-1 cursor-pointer">
+                            <button type="button" data-toggle-thread="${thread.id}" class="flex items-start gap-2.5 text-left flex-1 cursor-pointer min-w-0">
                                 <svg class="w-7 h-7 text-[#FFD600] shrink-0 mt-0.5" viewBox="0 0 24 24" fill="currentColor"><path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2z"/></svg>
-                                <div>
-                                    <div class="font-extrabold text-[#FFD600] text-lg leading-tight">${thread.name}</div>
+                                <div class="min-w-0">
+                                    <div class="font-extrabold text-[#FFD600] text-lg leading-tight truncate">${thread.name}</div>
                                     <div class="text-xs text-[#BBBBBB] mt-0.5">${thread.desc || 'Fil de lecture personnalisé.'}</div>
                                 </div>
                             </button>
                             <div class="flex items-center gap-1.5 shrink-0">
-                                ${playBtnHtml}
-                                ${deleteSelBtnHtml}
+                                ${deleteSelBtn}
+                                ${smartPlayBtn}
                                 ${deleteBtn}
                                 <button type="button" data-toggle-thread="${thread.id}" class="p-1 cursor-pointer">${chevron}</button>
                             </div>
@@ -817,30 +869,20 @@
                     btn.addEventListener('click', () => {
                         const t = threads.find(x => x.id === btn.dataset.playThread);
                         if (!t) return;
-                        const sel = getSelectionRange(t.id);
-                        const slice = (t.open && sel) ? t.pearls.slice(sel.start, sel.end + 1) : t.pearls;
-                        const validPearls = slice.filter(x => x.text);
-                        if (!validPearls.length) return;
-
-                        activeThreadId = t.id;
-                        const combined = validPearls.map(x => x.text).join('\n\n');
-                        currentText = combined;
-                        readerText.textContent = currentText;
-                        currentChunkIndex = 0;
-                        currentChunkTime = 0;
-                        textScrollArea.scrollTop = 0;
-                        targetScrollTop = 0;
-                        savePosition();
-                        setMenuOpen(false);
-                        startPreparation(false);
+                        const sel = getSelectedRangeForThread(t.id);
+                        launchThreadOrSelection(t, sel);
                     });
                 });
-                threadsContainer.querySelectorAll('[data-delete-selection]').forEach(btn => {
+                threadsContainer.querySelectorAll('[data-delete-sel-thread]').forEach(btn => {
                     btn.addEventListener('click', () => {
-                        const sel = getSelectionRange(btn.dataset.deleteSelection);
+                        const tid = btn.dataset.deleteSelThread;
+                        const sel = getSelectedRangeForThread(tid);
                         if (!sel) return;
-                        const count = sel.end - sel.start + 1;
-                        deleteSelectionMsg.textContent = `Supprimer la sélection (${count} page${count > 1 ? 's' : ''}) ? Le fil sera conservé.`;
+                        pendingDeleteSelectionThreadId = tid;
+                        const count = (sel.max - sel.min) + 1;
+                        deleteSelectionMsg.textContent = count === 1
+                            ? `Supprimer la page ${sel.min + 1} ? Le fil sera conservé.`
+                            : `Supprimer les pages ${sel.min + 1} à ${sel.max + 1} (${count} pages) ? Le fil sera conservé.`;
                         deleteSelectionModal.classList.remove('hidden');
                     });
                 });
@@ -867,23 +909,25 @@
                     });
                 });
 
-                // Clic sur une perle : sélection par plage linéaire (1er clic = début, 2e clic = fin)
+                // Sélection par plage linéaire : 1er clic = début, 2e clic = fin
                 threadsContainer.querySelectorAll('[data-pearl-idx]').forEach(btn => {
                     btn.addEventListener('click', () => {
+                        stopPlayback(false);
                         const tid = btn.dataset.threadId;
                         const idx = parseInt(btn.dataset.pearlIdx, 10);
-                        stopPlayback(false);
+                        activeThreadId = tid;
+                        saveThreads();
 
-                        if (selectionThreadId !== tid || selectionStartIdx === null) {
-                            selectionThreadId = tid;
-                            selectionStartIdx = idx;
-                            selectionEndIdx = null;
-                        } else if (selectionEndIdx === null) {
-                            if (idx === selectionStartIdx) clearSelection();
-                            else selectionEndIdx = idx;
+                        if (pearlSelection.threadId !== tid || pearlSelection.start === null) {
+                            pearlSelection = { threadId: tid, start: idx, end: null };
+                        } else if (pearlSelection.end === null) {
+                            if (pearlSelection.start === idx) {
+                                pearlSelection = { threadId: null, start: null, end: null };
+                            } else {
+                                pearlSelection.end = idx;
+                            }
                         } else {
-                            selectionStartIdx = idx;
-                            selectionEndIdx = null;
+                            pearlSelection = { threadId: tid, start: idx, end: null };
                         }
                         renderThreads();
                     });
@@ -897,7 +941,7 @@
                 setTimeout(() => newThreadName.focus(), 80);
             });
             btnCancelCreateThread.addEventListener('click', () => createThreadModal.classList.add('hidden'));
-            btnConfirmCreateThread.addEventListener('click', () => {
+            btnConfirmCreateThread.addEventListener('click', async () => {
                 const name = newThreadName.value.trim() || `Fil de lecture ${String(threads.length + 1).padStart(2, '0')}`;
                 const desc = newThreadDesc.value.trim() || 'Fil créé pour ranger et organiser vos perles audio.';
                 const id = `thread_${Date.now()}`;
@@ -905,7 +949,32 @@
                 activeThreadId = id;
                 saveThreads();
                 renderThreads();
+                renderBannerMiniPearls();
                 createThreadModal.classList.add('hidden');
+
+                // Génère, met en cache et lit immédiatement l'audio du titre / description
+                const announceText = [name, desc].filter(Boolean).join('. ');
+                const titleHash = `title_${simpleHash(announceText.trim())}`;
+                try {
+                    const session = await ensurePiperSession((p) => {
+                        if (p?.total) setStatus(`Préparation de l'annonce vocale : ${Math.round((p.loaded / p.total) * 100)} %`, false, 'title_dl');
+                    });
+                    const blob = await session.predict(announceText);
+                    await saveChunkToDB(titleHash, 0, blob);
+                    const url = URL.createObjectURL(blob);
+                    const a = new Audio(url);
+                    a.playbackRate = parseFloat(rateSlider.value) || 1.0;
+                    a.onended = () => URL.revokeObjectURL(url);
+                    a.onerror = () => URL.revokeObjectURL(url);
+                    a.play().catch(() => {});
+                    setStatus(`Fil « ${name} » créé (annonce en cache).`);
+                } catch (_) {
+                    if ('speechSynthesis' in window) {
+                        const u = new SpeechSynthesisUtterance(announceText);
+                        u.lang = 'fr-FR';
+                        window.speechSynthesis.speak(u);
+                    }
+                }
             });
 
             btnCancelDeleteThread.addEventListener('click', () => { pendingDeleteThreadId = null; deleteThreadModal.classList.add('hidden'); });
@@ -914,6 +983,10 @@
                     const threadToDelete = threads.find(t => t.id === pendingDeleteThreadId && !t.isDefault);
                     const remainingThreads = threads.filter(t => t.id !== pendingDeleteThreadId || t.isDefault);
                     if (threadToDelete) {
+                        // Suppression de l'audio de titre du fil
+                        const titleText = [threadToDelete.name, threadToDelete.desc].filter(Boolean).join('. ').trim();
+                        if (titleText) await deleteChunksByHash(`title_${simpleHash(titleText)}`);
+
                         const valid = threadToDelete.pearls.filter(p => p.text);
                         if (valid.length) {
                             const combined = valid.map(p => p.text).join('\n\n').trim();
@@ -935,60 +1008,49 @@
                     }
                     threads = remainingThreads;
                     if (!threads.some(t => t.id === activeThreadId)) activeThreadId = threads[0].id;
-                    if (selectionThreadId === pendingDeleteThreadId) clearSelection();
+                    if (pearlSelection.threadId === pendingDeleteThreadId) pearlSelection = { threadId: null, start: null, end: null };
                     saveThreads();
                     renderThreads();
+                    renderBannerMiniPearls();
                 }
                 pendingDeleteThreadId = null;
                 deleteThreadModal.classList.add('hidden');
             });
 
-            btnCancelDeleteSelection.addEventListener('click', () => deleteSelectionModal.classList.add('hidden'));
+            btnCancelDeleteSelection.addEventListener('click', () => {
+                pendingDeleteSelectionThreadId = null;
+                deleteSelectionModal.classList.add('hidden');
+            });
             btnConfirmDeleteSelection.addEventListener('click', async () => {
-                if (selectionThreadId) {
-                    const t = threads.find(x => x.id === selectionThreadId);
-                    const sel = getSelectionRange(selectionThreadId);
-                    if (t && sel) {
-                        const oldValid = t.pearls.filter(p => p.text);
+                if (pendingDeleteSelectionThreadId) {
+                    const thread = threads.find(t => t.id === pendingDeleteSelectionThreadId);
+                    const sel = getSelectedRangeForThread(pendingDeleteSelectionThreadId);
+                    if (thread && sel) {
+                        const oldValid = thread.pearls.filter(p => p.text);
                         const oldCombined = oldValid.map(p => p.text).join('\n\n').trim();
-                        const oldPiperHash = oldCombined ? simpleHash(oldCombined) : null;
-
-                        t.pearls.splice(sel.start, sel.end - sel.start + 1);
-                        const removedCount = sel.end - sel.start + 1;
-                        clearSelection();
-                        saveThreads();
-
-                        // Nettoyage de l'ancien audio s'il n'est plus partagé par un autre fil
-                        if (oldPiperHash) {
-                            const stillUsed = threads.some(other => {
-                                const ov = other.pearls.filter(p => p.text);
+                        if (oldCombined) {
+                            const oldHash = simpleHash(oldCombined);
+                            const isShared = threads.some(t => {
+                                if (t.id === thread.id) return false;
+                                const ov = t.pearls.filter(p => p.text);
                                 if (!ov.length) return false;
-                                const oc = ov.map(p => p.text).join('\n\n').trim();
-                                return oc && simpleHash(oc) === oldPiperHash;
+                                return simpleHash(ov.map(p => p.text).join('\n\n').trim()) === oldHash;
                             });
-                            if (!stillUsed) {
-                                await deleteChunksByHash(oldPiperHash);
-                                await deleteChunksByHash(`gemtts_${oldPiperHash}`);
+                            if (!isShared) {
+                                await deleteChunksByHash(oldHash);
+                                await deleteChunksByHash(`gemtts_${oldHash}`);
                             }
                         }
-
-                        // Mettre à jour le texte affiché si c'est le fil actif
-                        if (t.id === activeThreadId) {
-                            const remainingText = t.pearls.filter(p => p.text).map(p => p.text).join('\n\n').trim();
-                            currentText = remainingText;
-                            readerText.textContent = remainingText || 'Aucune page dans ce fil.';
-                            currentChunkIndex = 0;
-                            currentChunkTime = 0;
-                            textScrollArea.scrollTop = 0;
-                            targetScrollTop = 0;
-                            savePosition();
-                            if (remainingText) startPreparation(false);
-                            else setButtonProgress(0, false);
-                        }
+                        const count = (sel.max - sel.min) + 1;
+                        thread.pearls.splice(sel.min, count);
+                        pearlSelection = { threadId: null, start: null, end: null };
+                        saveThreads();
                         renderThreads();
-                        setStatus(`${removedCount} page${removedCount > 1 ? 's' : ''} supprimée${removedCount > 1 ? 's' : ''} du fil « ${t.name} ».`);
+                        renderBannerMiniPearls();
+                        setStatus(`${count} page(s) supprimée(s) de « ${thread.name} ».`);
                     }
                 }
+                pendingDeleteSelectionThreadId = null;
                 deleteSelectionModal.classList.add('hidden');
             });
 
@@ -1066,8 +1128,10 @@
             function setStatus(message, isError = false, replaceTag = null) {
                 statusMessage.textContent = message;
                 statusMessage.style.color = isError ? '#FF6B6B' : '#FFD600';
-                liveBanner.textContent = message;
-                liveBanner.style.color = isError ? '#FF6B6B' : '#FFD600';
+                if (bannerStatusText) {
+                    bannerStatusText.textContent = message;
+                    bannerStatusText.style.color = isError ? '#FF6B6B' : '#FFD600';
+                }
 
                 const time = formatTimeNow();
                 if (replaceTag && lastLogTag === replaceTag && logEntries.length > 0) {
@@ -1194,15 +1258,6 @@
             });
 
             // --- Préférences locales ---
-            function updateReaderVerticalPadding() {
-                const h = textScrollArea.clientHeight || 400;
-                const padY = Math.round(h * 0.42);
-                readerText.style.paddingTop = `${padY}px`;
-                readerText.style.paddingBottom = `${padY}px`;
-            }
-            updateReaderVerticalPadding();
-            window.addEventListener('resize', updateReaderVerticalPadding);
-
             const savedFontSize = parseInt(localStorage.getItem('liseuse_font_size') || '28', 10);
             fontSizeSlider.value = String(savedFontSize);
             fontSizeValue.textContent = `${savedFontSize}px`;
@@ -1359,7 +1414,6 @@
                 localStorage.setItem('liseuse_last_hash', currentTextHash);
                 localStorage.setItem('liseuse_last_chunk', String(currentChunkIndex));
                 localStorage.setItem('liseuse_last_time', String(currentChunkTime || 0));
-                saveThreads();
             }
             function scheduleSavePosition() { clearTimeout(savePosTimer); savePosTimer = setTimeout(savePosition, 400); }
 
@@ -1394,6 +1448,7 @@
             }
             function seekByScrollRatio(ratio) {
                 const targetChar = Math.floor(Math.max(0, Math.min(1, ratio)) * currentText.length);
+                updateActiveThreadPearlProgress(ratio);
                 if (radioNative.checked) { if (isSpeaking && !isPaused) speakNativeFrom(targetChar); return; }
                 let foundIdx = 0;
                 for (let i = 0; i < chunkCharOffsets.length; i++) { if (chunkCharOffsets[i] <= targetChar) foundIdx = i; else break; }
@@ -1418,7 +1473,7 @@
             textScrollArea.addEventListener('wheel', onUserScrollActivity, { passive: true });
             textScrollArea.addEventListener('scroll', onUserScrollActivity, { passive: true });
 
-            // --- Assurer que la session Piper est prête (réutilisé par le bouton Tester) ---
+            // --- Assurer que la session Piper est prête ---
             async function ensurePiperSession(onProgress) {
                 if (!piperModule) {
                     piperModule = await import('https://cdn.jsdelivr.net/npm/@mintplex-labs/piper-tts-web@1.0.4/+esm');
@@ -1519,19 +1574,19 @@
                 const readyCount = audioBlobs.filter(Boolean).length;
                 if (readyCount === textChunks.length && textChunks.length > 0) {
                     setButtonProgress(100, true); syncActiveThreadAudioStatus(true);
-                    setStatus(`Audio Piper restauré depuis la mémoire (${readyCount}/${textChunks.length} blocs).`);
+                    setStatus(`Audio Piper restauré (${readyCount}/${textChunks.length}).`);
                     return;
                 }
                 setButtonProgress(readyCount > 0 ? Math.round((readyCount / textChunks.length) * 100) : 10, readyCount > 0);
 
                 try {
                     if (!piperModule || !piperSession) {
-                        setStatus('1/3 — Installation / chargement du moteur Piper...');
+                        setStatus('1/3 — Chargement du moteur Piper...');
                         await ensurePiperSession((progress) => {
                             if (myGen !== prepGenerationId || !progress?.total) return;
                             const pct = Math.round((progress.loaded / progress.total) * 100);
                             if (readyCount === 0) setButtonProgress(10 + pct * 0.55, false);
-                            setStatus(`1/3 — Téléchargement de la voix Piper : ${pct} %`, false, 'piper_dl');
+                            setStatus(`1/3 — Téléchargement Piper : ${pct} %`, false, 'piper_dl');
                         });
                         if (myGen !== prepGenerationId) return;
                     }
@@ -1539,14 +1594,14 @@
                         if (myGen !== prepGenerationId) return;
                         if (audioBlobs[i]) continue;
                         if (i === 0 && readyCount === 0) setButtonProgress(82, false);
-                        setStatus(`3/3 — Génération audio bloc ${i + 1}/${textChunks.length}...`, false, 'piper_gen');
+                        setStatus(`3/3 — Génération bloc ${i + 1}/${textChunks.length}...`, false, 'piper_gen');
                         audioBlobs[i] = await piperSession.predict(textChunks[i]);
                         if (myGen !== prepGenerationId) return;
                         await saveChunkToDB(currentTextHash, i, audioBlobs[i]);
                         const done = audioBlobs.filter(Boolean).length;
                         setButtonProgress(Math.round((done / textChunks.length) * 100), true);
                         if (done === 1) syncActiveThreadAudioStatus(true);
-                        if (done === textChunks.length) setStatus(`Audio Piper complet prêt (${done}/${textChunks.length} blocs).`);
+                        if (done === textChunks.length) setStatus(`Audio prêt (${done}/${textChunks.length}).`);
                     }
                 } catch (err) {
                     if (myGen !== prepGenerationId) return;
@@ -1571,9 +1626,9 @@
 
             function playPiperChunk(idx, startTimeSec = null, startFraction = null) {
                 if (idx >= textChunks.length) {
+                    stopPlayback(true);
                     updateActiveThreadPearlProgress(1);
                     saveThreads();
-                    stopPlayback(true);
                     setStatus('Lecture terminée.');
                     return;
                 }
@@ -1600,10 +1655,10 @@
                     else if (startTimeSec !== null && startTimeSec > 0) audio.currentTime = Math.min(startTimeSec, Math.max(0, (audio.duration || 0) - 0.1));
                 };
                 audio.ontimeupdate = () => { if (currentAudio === audio) { currentChunkTime = audio.currentTime; scheduleSavePosition(); } };
-                audio.onplay = () => { isSpeaking = true; isPaused = false; updatePlayIcons(true); startSmoothScrollLoop(); setStatus(`Lecture audio (${idx + 1}/${textChunks.length}).`); };
+                audio.onplay = () => { isSpeaking = true; isPaused = false; updatePlayIcons(true); startSmoothScrollLoop(); setStatus(`Lecture (${idx + 1}/${textChunks.length})`); };
                 audio.onended = () => { URL.revokeObjectURL(url); if (currentAudio !== audio) return; currentChunkTime = 0; playPiperChunk(idx + 1, 0, null); };
                 audio.onerror = () => { URL.revokeObjectURL(url); if (currentAudio !== audio) return; setStatus('Erreur de lecture audio.', true); stopPlayback(false); };
-                audio.play().catch(() => { setStatus("Touchez à nouveau Lecture pour lancer l'audio."); isSpeaking = false; isPaused = true; updatePlayIcons(false); });
+                audio.play().catch(() => { setStatus("Touchez à nouveau Lecture."); isSpeaking = false; isPaused = true; updatePlayIcons(false); });
             }
 
             // --- Voix Native ---
@@ -1625,7 +1680,7 @@
                 if (voiceSelect.value !== '' && frenchVoices[voiceSelect.value]) u.voice = frenchVoices[voiceSelect.value];
                 u.onboundary = (e) => { if (typeof e.charIndex === 'number') syncScrollToProgress((safeStart + e.charIndex) / Math.max(1, currentText.length)); };
                 u.onstart = () => { isSpeaking = true; isPaused = false; updatePlayIcons(true); };
-                u.onend = () => { updateActiveThreadPearlProgress(1); saveThreads(); isSpeaking = false; isPaused = false; updatePlayIcons(false); };
+                u.onend = () => { isSpeaking = false; isPaused = false; updatePlayIcons(false); updateActiveThreadPearlProgress(1); saveThreads(); };
                 window.speechSynthesis.speak(u);
             }
             btnTestVoice.addEventListener('click', () => {
@@ -1645,7 +1700,7 @@
                     else speakNativeFrom(0);
                     return;
                 }
-                if (currentAudio && isSpeaking && !isPaused) { currentAudio.pause(); isPaused = true; updatePlayIcons(false); savePosition(); setStatus('Lecture en pause.'); }
+                if (currentAudio && isSpeaking && !isPaused) { currentAudio.pause(); isPaused = true; updatePlayIcons(false); savePosition(); saveThreads(); setStatus('Lecture en pause.'); }
                 else if (currentAudio && isPaused) { currentAudio.play(); isPaused = false; updatePlayIcons(true); startSmoothScrollLoop(); }
                 else playPiperChunk(currentChunkIndex, currentChunkTime, null);
             });
@@ -1659,7 +1714,7 @@
             radioPiper.addEventListener('change', () => { updateVoiceSelectionColors(); if (radioPiper.checked) startPreparation(false); });
             radioNative.addEventListener('change', () => { updateVoiceSelectionColors(); if (radioNative.checked) { stopPlayback(false); setButtonProgress(100, true); setStatus('Mode Voix du téléphone activé.'); } });
 
-            // --- OCR (Gemini Vision + repli Tesseract) ---
+            // --- OCR image par image (Gemini Vision + repli Tesseract) ---
             function fileToCleanJpegDataUrl(file) {
                 return new Promise((resolve, reject) => {
                     const objUrl = URL.createObjectURL(file);
@@ -1759,7 +1814,6 @@
                 throw new Error(lastError);
             }
 
-            // OCR image par image (plus de lots de 5) : chaque page apparaît immédiatement
             async function handleImageFiles(files) {
                 if (!files.length) return;
                 stopPlayback(true);
@@ -1773,18 +1827,17 @@
 
                 try {
                     for (let i = 0; i < files.length; i++) {
-                        setStatus(`Analyse de la page ${i + 1}/${files.length}...`);
+                        setStatus(`Page ${i + 1}/${files.length} : préparation...`);
                         const dataUrl = await fileToCleanJpegDataUrl(files[i]);
                         const imgHash = simpleHash(dataUrl);
 
-                        // Anti-doublon niveau 1 : même image déjà présente dans ce fil
                         if (thread.pearls.some(p => p.imgHash && p.imgHash === imgHash)) {
                             skippedDuplicates++;
                             setStatus(`Doublon d'image ignoré (${i + 1}/${files.length}).`);
                             continue;
                         }
 
-                        const pearl = { id: `p_${Date.now()}_${i}`, status: 'image', imgHash, progress: 0, text: '', textNorm: '' };
+                        const pearl = { id: `p_${Date.now()}_${i}`, status: 'image', imgHash, text: '', textNorm: '', progress: 0 };
                         thread.pearls.push(pearl);
                         saveThreads();
                         renderThreads();
@@ -1802,7 +1855,6 @@
                         }
 
                         const norm = normalizeTextForDupCheck(text);
-                        // Anti-doublon niveau 2 : même texte déjà numérisé dans ce fil
                         const isTextDup = norm.length > 20 && thread.pearls.some(p => p.id !== pearl.id && (p.textNorm || normalizeTextForDupCheck(p.text)) === norm);
                         if (isTextDup) {
                             thread.pearls = thread.pearls.filter(p => p.id !== pearl.id);
@@ -1819,25 +1871,23 @@
                         addedCount++;
                         saveThreads();
                         renderThreads();
+                        renderBannerMiniPearls();
+                    }
 
-                        // Mise à jour immédiate de la liseuse page après page
-                        const fullThreadText = thread.pearls.filter(x => x.text).map(x => x.text).join('\n\n');
-                        if (fullThreadText) {
-                            currentText = fullThreadText;
-                            readerText.textContent = currentText;
+                    const fullThreadText = thread.pearls.filter(x => x.text).map(x => x.text).join('\n\n');
+                    if (fullThreadText) {
+                        currentText = fullThreadText;
+                        readerText.textContent = currentText;
+                        if (addedCount > 0) {
+                            textScrollArea.scrollTop = 0;
+                            currentChunkIndex = 0;
+                            currentChunkTime = 0;
                             savePosition();
+                            startPreparation(false);
                         }
                     }
-
-                    if (addedCount > 0) {
-                        textScrollArea.scrollTop = 0;
-                        currentChunkIndex = 0;
-                        currentChunkTime = 0;
-                        savePosition();
-                        startPreparation(false);
-                    }
                     if (skippedDuplicates > 0 && addedCount === 0) {
-                        setStatus(`Aucun ajout : ${skippedDuplicates} doublon(s) déjà présent(s) dans ce fil.`);
+                        setStatus(`Aucun ajout : ${skippedDuplicates} doublon(s) déjà présent(s).`);
                     }
                 } catch (err) {
                     setStatus(`Erreur d'analyse OCR : ${err.message || err}`, true);
@@ -1860,6 +1910,7 @@
 
             // --- Restauration au démarrage ---
             renderThreads();
+            renderBannerMiniPearls();
             verifyAllThreadsAudioCache();
             const savedText = localStorage.getItem('liseuse_last_text');
             if (savedText && savedText.trim()) {
