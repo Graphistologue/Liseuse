@@ -171,7 +171,7 @@
 
     <!-- ÉCRAN PRINCIPAL UNIQUE (EN-TÊTE PARTAGÉ) -->
     <div class="w-full h-full max-w-xl mx-auto flex flex-col border-x-0 sm:border-x-4 border-white/20">
-        <!-- EN-TÊTE JAUNE UNIQUE : LOGO + LISEUSE + v3.9.5 à gauche, BOUTON ☰/× à droite -->
+        <!-- EN-TÊTE JAUNE UNIQUE : LOGO + LISEUSE + v3.9.6 à gauche, BOUTON ☰/× à droite -->
         <header class="h-[11%] min-h-[68px] flex items-center justify-between border-b-4 border-black bg-[#FFD600] text-black shrink-0 relative z-[60]">
             <div class="flex items-center justify-start gap-2.5 pl-3 select-none">
                 <svg class="w-14 h-14 sm:w-16 sm:h-16 shrink-0" viewBox="170 280 960 760" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
@@ -182,7 +182,7 @@
                 </svg>
                 <div class="flex items-baseline gap-2">
                     <h1 class="text-3xl sm:text-4xl font-black tracking-widest uppercase leading-none">LISEUSE</h1>
-                    <span class="text-xs font-extrabold tracking-normal opacity-75 leading-none">v3.9.5</span>
+                    <span class="text-xs font-extrabold tracking-normal opacity-75 leading-none">v3.9.6</span>
                 </div>
             </div>
             <button id="btnToggleMenu" type="button" aria-label="Ouvrir ou fermer le menu" class="h-full aspect-square flex items-center justify-center border-l-4 border-black text-black hover:bg-[#FFE44D] tap-active cursor-pointer shrink-0">
@@ -383,7 +383,7 @@
                                 </button>
                             </div>
 
-                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.5-piper — Annonce au toggle &amp; titre en bloc de lecture</p>
+                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.6-piper — Lecture continue, priorité OCR/Piper &amp; titre/auteur séparés</p>
                         </section>
 
                     </div>
@@ -397,7 +397,7 @@
         <div class="w-full max-w-sm rounded-2xl bg-[#111111] border-2 border-[#FFD600] p-5 flex flex-col gap-4">
             <h3 class="text-xl font-black text-[#FFD600]">Nouveau fil de lecture</h3>
             <input id="newThreadName" type="text" placeholder="Ex : Magazine du dimanche" class="w-full p-3 rounded-xl bg-black text-white border-2 border-[#555555] focus:border-[#FFD600] text-base">
-            <input id="newThreadDesc" type="text" placeholder="Courte description (optionnel)" class="w-full p-3 rounded-xl bg-black text-white border-2 border-[#555555] focus:border-[#FFD600] text-sm">
+            <input id="newThreadDesc" type="text" placeholder="Auteur ou courte description (optionnel)" class="w-full p-3 rounded-xl bg-black text-white border-2 border-[#555555] focus:border-[#FFD600] text-sm">
             <div class="flex gap-3 justify-end pt-1">
                 <button id="btnCancelCreateThread" type="button" class="px-4 py-2 rounded-xl bg-[#1A1A1A] border border-[#666666] text-white font-bold cursor-pointer">Annuler</button>
                 <button id="btnConfirmCreateThread" type="button" class="px-5 py-2 rounded-xl bg-[#FFD600] text-black font-black cursor-pointer">Créer</button>
@@ -614,9 +614,13 @@
                 return threads.find(t => t.id === activeThreadId) || threads[0];
             }
 
+            // Sépare proprement le bloc titre et le bloc auteur/description pour créer une respiration narrative
             function getThreadIntroBlock(thread) {
                 if (!thread) return '';
-                return [thread.name, thread.desc].filter(Boolean).join('. ').trim();
+                const parts = [];
+                if (thread.name && thread.name.trim()) parts.push(thread.name.trim());
+                if (thread.desc && thread.desc.trim()) parts.push(thread.desc.trim());
+                return parts.join('\n\n');
             }
 
             function getValidHashesSet() {
@@ -645,7 +649,6 @@
                 return valid;
             }
 
-            // Met à jour la progression du titre blanc -> jaune dans le bandeau et des perles dans le menu
             function updateActiveThreadPearlProgress(overallFraction) {
                 const pctTotal = Math.max(0, Math.min(100, overallFraction * 100));
                 if (bannerThreadTitleFill) {
@@ -737,7 +740,6 @@
                     .trim();
             }
 
-            // Lit (ou génère puis met en cache) l'audio de titre/description d'un fil à l'ouverture / fermeture
             async function speakThreadTitle(thread) {
                 if (!thread) return;
                 const announceText = getThreadIntroBlock(thread);
@@ -788,7 +790,6 @@
                 }
             }
 
-            // Lance la lecture avec le titre + description ajoutés comme un "bloc perle" invisible au tout début
             async function launchThreadOrSelection(thread, range = null) {
                 const validPearls = thread.pearls.filter(x => x.text);
                 if (!validPearls.length) {
@@ -912,7 +913,6 @@
                     threadsContainer.appendChild(card);
                 });
 
-                // Ouverture / fermeture d'un dossier -> lit immédiatement son titre et sa description
                 threadsContainer.querySelectorAll('[data-toggle-thread]').forEach(btn => {
                     btn.addEventListener('click', () => {
                         const t = threads.find(x => x.id === btn.dataset.toggleThread);
@@ -1089,7 +1089,7 @@
                 deleteSelectionModal.classList.add('hidden');
             });
 
-            // --- État global audio ---
+            // --- État global audio & priorité OCR/Piper ---
             let currentText = '';
             let currentTextHash = '';
             let textChunks = [];
@@ -1100,6 +1100,7 @@
             let currentAudio = null;
             let isSpeaking = false;
             let isPaused = false;
+            let isOcrRunning = false;
             let piperModule = null;
             let piperSession = null;
             let piperModelLoaded = false;
@@ -1114,6 +1115,8 @@
             let savePosTimer = null;
             let targetScrollTop = 0;
             let scrollRafId = null;
+
+            const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
             function formatTimeNow() {
                 const d = new Date();
@@ -1551,6 +1554,47 @@
                 }
             });
 
+            // --- Génération incrémentale à chaud des nouveaux blocs ajoutés par l'OCR ---
+            async function generateMissingChunksInBackground(myGen) {
+                if (radioNative.checked) return;
+                const geminiKey = geminiApiKeyInput.value.trim();
+                const useGemini = useGeminiTtsCheckbox.checked && !!geminiKey;
+                try {
+                    if (!useGemini && (!piperModule || !piperSession)) {
+                        await ensurePiperSession((progress) => {
+                            if (myGen !== prepGenerationId || !progress?.total) return;
+                            const pct = Math.round((progress.loaded / progress.total) * 100);
+                            setStatus(`1/3 — Téléchargement Piper : ${pct} %`, false, 'piper_dl');
+                        });
+                    }
+                    for (let i = 0; i < textChunks.length; i++) {
+                        if (myGen !== prepGenerationId) return;
+                        if (audioBlobs[i]) continue;
+
+                        // Priorité à l'OCR : on attend si l'OCR tourne (sauf si le bloc est demandé immédiatement)
+                        while (isOcrRunning && myGen === prepGenerationId && (!isSpeaking || i > currentChunkIndex + 1)) {
+                            await sleep(500);
+                        }
+                        if (myGen !== prepGenerationId) return;
+
+                        setStatus(`3/3 — Génération bloc ${i + 1}/${textChunks.length}...`, false, 'piper_gen');
+                        audioBlobs[i] = await piperSession.predict(textChunks[i]);
+                        if (myGen !== prepGenerationId) return;
+                        await saveChunkToDB(currentTextHash, i, audioBlobs[i]);
+                        const done = audioBlobs.filter(Boolean).length;
+                        setButtonProgress(Math.round((done / textChunks.length) * 100), true);
+                        if (done === 1) syncActiveThreadAudioStatus(true);
+                        if (done === textChunks.length) setStatus(`Audio prêt (${done}/${textChunks.length}).`);
+
+                        // Temps de respiration CPU pour garder l'interface et la lecture parfaitement fluides
+                        await sleep(80);
+                    }
+                } catch (err) {
+                    if (myGen !== prepGenerationId) return;
+                    setStatus(`Erreur Piper : ${err?.message || err}`, true);
+                }
+            }
+
             // --- Préparation Audio ---
             async function startPreparation(isInitialRestore = false) {
                 const myGen = ++prepGenerationId;
@@ -1613,35 +1657,7 @@
                     return;
                 }
                 setButtonProgress(readyCount > 0 ? Math.round((readyCount / textChunks.length) * 100) : 10, readyCount > 0);
-
-                try {
-                    if (!piperModule || !piperSession) {
-                        setStatus('1/3 — Chargement du moteur Piper...');
-                        await ensurePiperSession((progress) => {
-                            if (myGen !== prepGenerationId || !progress?.total) return;
-                            const pct = Math.round((progress.loaded / progress.total) * 100);
-                            if (readyCount === 0) setButtonProgress(10 + pct * 0.55, false);
-                            setStatus(`1/3 — Téléchargement Piper : ${pct} %`, false, 'piper_dl');
-                        });
-                        if (myGen !== prepGenerationId) return;
-                    }
-                    for (let i = 0; i < textChunks.length; i++) {
-                        if (myGen !== prepGenerationId) return;
-                        if (audioBlobs[i]) continue;
-                        if (i === 0 && readyCount === 0) setButtonProgress(82, false);
-                        setStatus(`3/3 — Génération bloc ${i + 1}/${textChunks.length}...`, false, 'piper_gen');
-                        audioBlobs[i] = await piperSession.predict(textChunks[i]);
-                        if (myGen !== prepGenerationId) return;
-                        await saveChunkToDB(currentTextHash, i, audioBlobs[i]);
-                        const done = audioBlobs.filter(Boolean).length;
-                        setButtonProgress(Math.round((done / textChunks.length) * 100), true);
-                        if (done === 1) syncActiveThreadAudioStatus(true);
-                        if (done === textChunks.length) setStatus(`Audio prêt (${done}/${textChunks.length}).`);
-                    }
-                } catch (err) {
-                    if (myGen !== prepGenerationId) return;
-                    setStatus(`Erreur Piper : ${err?.message || err}`, true);
-                }
+                await generateMissingChunksInBackground(myGen);
             }
 
             // --- Lecture Piper ---
@@ -1851,12 +1867,12 @@
 
             async function handleImageFiles(files) {
                 if (!files.length) return;
-                stopPlayback(true);
                 const thread = getActiveThread();
                 const geminiKey = geminiApiKeyInput.value.trim();
                 const tryGemini = useGeminiApiCheckbox.checked && !!geminiKey;
 
                 thread.open = true;
+                isOcrRunning = true;
                 let addedCount = 0;
                 let skippedDuplicates = 0;
 
@@ -1907,19 +1923,42 @@
                         saveThreads();
                         renderThreads();
                         renderBannerTitle(0);
+
+                        // Ajout à chaud (non destructif) si une lecture est déjà en cours ou en pause
+                        const isActiveListening = (isSpeaking || isPaused) && thread.id === activeThreadId;
+                        if (isActiveListening && currentText) {
+                            const appendPrefix = '\n\n';
+                            const baseOffset = currentText.length + appendPrefix.length;
+                            currentText += appendPrefix + text;
+                            readerText.textContent = currentText;
+
+                            const maxC = (useGeminiTtsCheckbox.checked && geminiKey) ? GEMINI_TTS_MAX_CHARS : CHUNK_TARGET_LEN;
+                            const newSplit = splitTextGeneric(text, maxC);
+                            newSplit.chunks.forEach((ch, idxNew) => {
+                                textChunks.push(ch);
+                                chunkCharOffsets.push(baseOffset + newSplit.offsets[idxNew]);
+                                audioBlobs.push(null);
+                            });
+                            savePosition();
+                        }
+
+                        // Temps de respiration entre deux pages OCR
+                        await sleep(80);
                     }
 
                     const fullThreadText = thread.pearls.filter(x => x.text).map(x => x.text).join('\n\n');
                     if (fullThreadText) {
-                        const introBlock = getThreadIntroBlock(thread);
-                        currentText = introBlock ? `${introBlock}\n\n${fullThreadText}` : fullThreadText;
-                        readerText.textContent = currentText;
-                        if (addedCount > 0) {
-                            textScrollArea.scrollTop = 0;
-                            currentChunkIndex = 0;
-                            currentChunkTime = 0;
-                            savePosition();
-                            startPreparation(false);
+                        const isActiveListening = (isSpeaking || isPaused) && thread.id === activeThreadId;
+                        if (!isActiveListening) {
+                            const introBlock = getThreadIntroBlock(thread);
+                            currentText = introBlock ? `${introBlock}\n\n${fullThreadText}` : fullThreadText;
+                            readerText.textContent = currentText;
+                            if (addedCount > 0) {
+                                textScrollArea.scrollTop = 0;
+                                currentChunkIndex = 0;
+                                currentChunkTime = 0;
+                                savePosition();
+                            }
                         }
                     }
                     if (skippedDuplicates > 0 && addedCount === 0) {
@@ -1927,6 +1966,17 @@
                     }
                 } catch (err) {
                     setStatus(`Erreur d'analyse OCR : ${err.message || err}`, true);
+                } finally {
+                    isOcrRunning = false;
+                    // Maintenant que l'OCR est fini, on lance ou reprend la génération des blocs manquants
+                    if (addedCount > 0 && currentText) {
+                        const hasMissing = audioBlobs.some(b => !b) || textChunks.length === 0;
+                        if ((isSpeaking || isPaused) && thread.id === activeThreadId && hasMissing) {
+                            generateMissingChunksInBackground(prepGenerationId);
+                        } else if (!isSpeaking && !isPaused) {
+                            startPreparation(false);
+                        }
+                    }
                 }
             }
 
