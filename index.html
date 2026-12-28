@@ -171,7 +171,7 @@
 
     <!-- ÉCRAN PRINCIPAL UNIQUE (EN-TÊTE PARTAGÉ) -->
     <div class="w-full h-full max-w-xl mx-auto flex flex-col border-x-0 sm:border-x-4 border-white/20">
-        <!-- EN-TÊTE JAUNE UNIQUE : LOGO + LISEUSE + v3.9.4 à gauche, BOUTON ☰/× à droite -->
+        <!-- EN-TÊTE JAUNE UNIQUE : LOGO + LISEUSE + v3.9.5 à gauche, BOUTON ☰/× à droite -->
         <header class="h-[11%] min-h-[68px] flex items-center justify-between border-b-4 border-black bg-[#FFD600] text-black shrink-0 relative z-[60]">
             <div class="flex items-center justify-start gap-2.5 pl-3 select-none">
                 <svg class="w-14 h-14 sm:w-16 sm:h-16 shrink-0" viewBox="170 280 960 760" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
@@ -182,7 +182,7 @@
                 </svg>
                 <div class="flex items-baseline gap-2">
                     <h1 class="text-3xl sm:text-4xl font-black tracking-widest uppercase leading-none">LISEUSE</h1>
-                    <span class="text-xs font-extrabold tracking-normal opacity-75 leading-none">v3.9.4</span>
+                    <span class="text-xs font-extrabold tracking-normal opacity-75 leading-none">v3.9.5</span>
                 </div>
             </div>
             <button id="btnToggleMenu" type="button" aria-label="Ouvrir ou fermer le menu" class="h-full aspect-square flex items-center justify-center border-l-4 border-black text-black hover:bg-[#FFE44D] tap-active cursor-pointer shrink-0">
@@ -383,7 +383,7 @@
                                 </button>
                             </div>
 
-                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.4-piper — Titre progressif jaune &amp; annonce vocale garantie</p>
+                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.5-piper — Annonce au toggle &amp; titre en bloc de lecture</p>
                         </section>
 
                     </div>
@@ -614,11 +614,16 @@
                 return threads.find(t => t.id === activeThreadId) || threads[0];
             }
 
+            function getThreadIntroBlock(thread) {
+                if (!thread) return '';
+                return [thread.name, thread.desc].filter(Boolean).join('. ').trim();
+            }
+
             function getValidHashesSet() {
                 const valid = new Set();
                 threads.forEach(t => {
-                    const titleText = [t.name, t.desc].filter(Boolean).join('. ').trim();
-                    if (titleText) valid.add(`title_${simpleHash(titleText)}`);
+                    const intro = getThreadIntroBlock(t);
+                    if (intro) valid.add(`title_${simpleHash(intro)}`);
 
                     const pearls = t.pearls.filter(p => p.text);
                     if (!pearls.length) return;
@@ -627,6 +632,12 @@
                     const h = simpleHash(combined);
                     valid.add(h);
                     valid.add(`gemtts_${h}`);
+                    if (intro) {
+                        const withIntro = `${intro}\n\n${combined}`;
+                        const hi = simpleHash(withIntro);
+                        valid.add(hi);
+                        valid.add(`gemtts_${hi}`);
+                    }
                 });
                 const sampleHash = simpleHash(SAMPLE_TEXT.trim());
                 valid.add(sampleHash);
@@ -726,10 +737,10 @@
                     .trim();
             }
 
-            // Lit (ou génère puis met en cache) l'audio de titre/description d'un fil
+            // Lit (ou génère puis met en cache) l'audio de titre/description d'un fil à l'ouverture / fermeture
             async function speakThreadTitle(thread) {
                 if (!thread) return;
-                const announceText = [thread.name, thread.desc].filter(Boolean).join('. ').trim();
+                const announceText = getThreadIntroBlock(thread);
                 if (!announceText) return;
                 const titleHash = `title_${simpleHash(announceText)}`;
 
@@ -740,6 +751,7 @@
                         if (radioNative.checked) {
                             await new Promise(resolve => {
                                 if (!('speechSynthesis' in window)) return resolve();
+                                window.speechSynthesis.cancel();
                                 const u = new SpeechSynthesisUtterance(announceText);
                                 u.lang = 'fr-FR';
                                 u.rate = parseFloat(rateSlider.value) || 1.0;
@@ -776,6 +788,7 @@
                 }
             }
 
+            // Lance la lecture avec le titre + description ajoutés comme un "bloc perle" invisible au tout début
             async function launchThreadOrSelection(thread, range = null) {
                 const validPearls = thread.pearls.filter(x => x.text);
                 if (!validPearls.length) {
@@ -795,8 +808,9 @@
                     if (subset.length) selectedPearls = subset;
                 }
 
-                const combined = selectedPearls.map(x => x.text).join('\n\n');
-                currentText = combined;
+                const introBlock = getThreadIntroBlock(thread);
+                const contentText = selectedPearls.map(x => x.text).join('\n\n');
+                currentText = introBlock ? `${introBlock}\n\n${contentText}` : contentText;
                 readerText.textContent = currentText;
                 currentChunkIndex = 0;
                 currentChunkTime = 0;
@@ -808,10 +822,6 @@
                     textScrollArea.scrollTop = 0;
                     targetScrollTop = 0;
                 });
-
-                // Annonce vocale garantie (même pour les fils déjà créés)
-                setStatus(`Annonce : ${thread.name}`);
-                await speakThreadTitle(thread);
 
                 await startPreparation(false);
             }
@@ -902,6 +912,7 @@
                     threadsContainer.appendChild(card);
                 });
 
+                // Ouverture / fermeture d'un dossier -> lit immédiatement son titre et sa description
                 threadsContainer.querySelectorAll('[data-toggle-thread]').forEach(btn => {
                     btn.addEventListener('click', () => {
                         const t = threads.find(x => x.id === btn.dataset.toggleThread);
@@ -909,6 +920,7 @@
                         t.open = !t.open;
                         saveThreads();
                         renderThreads();
+                        speakThreadTitle(t);
                     });
                 });
                 threadsContainer.querySelectorAll('[data-play-thread]').forEach(btn => {
@@ -1007,7 +1019,7 @@
                     const threadToDelete = threads.find(t => t.id === pendingDeleteThreadId && !t.isDefault);
                     const remainingThreads = threads.filter(t => t.id !== pendingDeleteThreadId || t.isDefault);
                     if (threadToDelete) {
-                        const titleText = [threadToDelete.name, threadToDelete.desc].filter(Boolean).join('. ').trim();
+                        const titleText = getThreadIntroBlock(threadToDelete);
                         if (titleText) await deleteChunksByHash(`title_${simpleHash(titleText)}`);
 
                         const valid = threadToDelete.pearls.filter(p => p.text);
@@ -1899,7 +1911,8 @@
 
                     const fullThreadText = thread.pearls.filter(x => x.text).map(x => x.text).join('\n\n');
                     if (fullThreadText) {
-                        currentText = fullThreadText;
+                        const introBlock = getThreadIntroBlock(thread);
+                        currentText = introBlock ? `${introBlock}\n\n${fullThreadText}` : fullThreadText;
                         readerText.textContent = currentText;
                         if (addedCount > 0) {
                             textScrollArea.scrollTop = 0;
