@@ -51,6 +51,32 @@
             filter: brightness(1.06);
         }
 
+        @keyframes pearlGlow {
+            0% {
+                box-shadow: 0 0 0 0 rgba(255, 214, 0, 0.2), inset 0 0 8px rgba(255, 214, 0, 0.2);
+                background: linear-gradient(135deg, #1a1500 0%, #3d3100 50%, #1a1500 100%);
+                background-size: 200% 200%;
+                background-position: 0% 50%;
+            }
+            50% {
+                box-shadow: 0 0 14px 2px rgba(255, 214, 0, 0.65), inset 0 0 14px rgba(255, 214, 0, 0.45);
+                background: linear-gradient(135deg, #261f00 0%, #6b5700 50%, #261f00 100%);
+                background-size: 200% 200%;
+                background-position: 100% 50%;
+            }
+            100% {
+                box-shadow: 0 0 0 0 rgba(255, 214, 0, 0.2), inset 0 0 8px rgba(255, 214, 0, 0.2);
+                background: linear-gradient(135deg, #1a1500 0%, #3d3100 50%, #1a1500 100%);
+                background-size: 200% 200%;
+                background-position: 0% 50%;
+            }
+        }
+
+        .pearl-processing {
+            animation: pearlGlow 1.1s ease-in-out infinite;
+            border-color: #FFD600 !important;
+        }
+
         #splashScreen {
             transition: opacity 420ms ease-out, visibility 420ms ease-out;
         }
@@ -171,7 +197,7 @@
                 </svg>
                 <div class="flex items-baseline gap-2">
                     <h1 class="text-3xl sm:text-4xl font-black tracking-widest uppercase leading-none">LISEUSE</h1>
-                    <span class="text-xs font-extrabold tracking-normal opacity-75 leading-none">v3.9.18</span>
+                    <span class="text-xs font-extrabold tracking-normal opacity-75 leading-none">v3.9.20</span>
                 </div>
             </div>
             <button id="btnToggleMenu" type="button" aria-label="Ouvrir ou fermer le menu" class="h-full aspect-square flex items-center justify-center border-l-4 border-black text-black hover:bg-[#FFE44D] tap-active cursor-pointer shrink-0">
@@ -303,7 +329,7 @@
                                     <input type="checkbox" id="useGeminiApi" class="w-6 h-6 mt-1 shrink-0 accent-[#FFD600] cursor-pointer">
                                     <div class="flex flex-col gap-1">
                                         <span class="font-extrabold text-white">Analyse du texte avec Gemini (OCR)</span>
-                                        <span class="text-sm text-[#CCCCCC]"><strong class="text-[#FFD600]">Recommandé :</strong> extraction fidèle des photos, colonnes et mots coupés. Si Gemini est indisponible, l'image reste en attente et peut être relancée plus tard.</span>
+                                        <span class="text-sm text-[#CCCCCC]"><strong class="text-[#FFD600]">Recommandé :</strong> extraction fidèle des photos, colonnes et mots coupés.</span>
                                     </div>
                                 </label>
 
@@ -318,7 +344,7 @@
                                     </div>
                                 </label>
                             </div>
-                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.18-piper — Statut strict Image/Texte/Audio + Lire immédiat + Générer audios</p>
+                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.20-piper — Protocole 3 étapes (EXIF / OCR / Audio)</p>
                         </section>
 
                         <section class="slide-panel px-5 py-6 flex flex-col gap-4">
@@ -353,7 +379,7 @@
                                 </button>
                             </div>
 
-                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.18-piper — Statut strict Image/Texte/Audio + Lire immédiat + Générer audios</p>
+                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.20-piper — Protocole 3 étapes (EXIF / OCR / Audio)</p>
                         </section>
 
                     </div>
@@ -527,7 +553,9 @@
 
             const PEARL_ICONS = {
                 image: `<svg class="w-6 h-6" viewBox="0 0 24 24" fill="currentColor"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm-1 7V3.5L18.5 9H13zm-5 9l2.5-3 1.8 2.2L15 14l3 4H8z"/></svg>`,
+                image_broken: `<svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><line x1="9" y1="10" x2="15" y2="16"/><line x1="15" y1="10" x2="9" y2="16"/></svg>`,
                 text:  `<svg class="w-6 h-6" viewBox="0 0 24 24" fill="currentColor"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm-1 7V3.5L18.5 9H13zM8 13h8v1.8H8V13zm0 3.5h8v1.8H8v-1.8z"/></svg>`,
+                text_broken: `<svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M12 9v4"/><circle cx="12" cy="17" r="0.8" fill="currentColor"/></svg>`,
                 audio: `<svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M2.8 14v-3.2a9.2 9.2 0 0 1 18.4 0V14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M13.2 7.2H9a1.4 1.4 0 0 0-1.4 1.4v9.8A1.4 1.4 0 0 0 9 19.8h6a1.4 1.4 0 0 0 1.4-1.4v-8L13.2 7.2zm-.4 3.8V8.1l2.8 2.9h-2.8zm-3.6 2.8h5.6v1.2H9.2v-1.2zm0 2.6h5.6v1.2H9.2v-1.2z" fill="currentColor"/><rect x="3.2" y="10.8" width="2.8" height="6.4" rx="1.2" fill="currentColor"/><rect x="18" y="10.8" width="2.8" height="6.4" rx="1.2" fill="currentColor"/></svg>`
             };
 
@@ -546,6 +574,7 @@
             let pendingDeleteThreadId = null;
             let pendingDeleteSelectionThreadId = null;
             let pearlSelection = { threadId: null, start: null, end: null };
+            let processingPearlIds = new Set();
 
             function getSelectedRangeForThread(threadId) {
                 if (pearlSelection.threadId !== threadId || pearlSelection.start === null) return null;
@@ -554,9 +583,41 @@
                 return { min: Math.min(a, b), max: Math.max(a, b) };
             }
 
+            function formatShortDate(ts) {
+                if (!ts || typeof ts !== 'number' || ts <= 0) return '?.?';
+                const d = new Date(ts);
+                if (isNaN(d.getTime())) return '?.?';
+                const pad = n => String(n).padStart(2, '0');
+                return `${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+            }
+
+            function parseSortKeyFromFileName(name) {
+                if (!name) return null;
+                const base = name.replace(/\.[^/.]+$/, '');
+                const digits = base.match(/(\d{10,14})/);
+                if (digits) {
+                    const s = digits[1];
+                    if (s.length === 14) {
+                        const dt = new Date(+s.slice(0,4), +s.slice(4,6)-1, +s.slice(6,8), +s.slice(8,10), +s.slice(10,12), +s.slice(12,14));
+                        if (!isNaN(dt.getTime())) return dt.getTime();
+                    }
+                    const num = parseInt(s, 10);
+                    if (!isNaN(num) && num > 0) return num;
+                }
+                const anyNum = base.match(/(\d+)/);
+                if (anyNum) {
+                    const n = parseInt(anyNum[1], 10);
+                    if (!isNaN(n)) return n;
+                }
+                return null;
+            }
+
             function sortThreadPearls(thread) {
                 if (!thread || !Array.isArray(thread.pearls) || thread.pearls.length < 2) return;
                 thread.pearls.sort((a, b) => {
+                    const aBroken = a.status === 'image_broken' || a.noDate === true;
+                    const bBroken = b.status === 'image_broken' || b.noDate === true;
+                    if (aBroken !== bBroken) return aBroken ? 1 : -1;
                     const ta = typeof a.takenAt === 'number' ? a.takenAt : 0;
                     const tb = typeof b.takenAt === 'number' ? b.takenAt : 0;
                     if (ta !== tb) return ta - tb;
@@ -848,7 +909,21 @@
                 }
             }
 
-            async function launchThreadOrSelection(thread, range = null) {
+            async function generateAudiosForThread(thread) {
+                if (!thread) return;
+                const textPearls = thread.pearls.filter(p => p.text && p.text.trim() && p.status === 'text');
+                if (!textPearls.length) return;
+                textPearls.forEach(p => processingPearlIds.add(p.id));
+                renderThreads();
+                try {
+                    await launchThreadOrSelection(thread, null, true);
+                } finally {
+                    textPearls.forEach(p => processingPearlIds.delete(p.id));
+                    renderThreads();
+                }
+            }
+
+            async function launchThreadOrSelection(thread, range = null, keepMenuOpen = false) {
                 const validPearls = thread.pearls.filter(x => x.text && x.text.trim());
                 if (!validPearls.length) {
                     setStatus('Aucune page texte disponible dans ce fil (OCR requis).', true);
@@ -874,19 +949,23 @@
                 currentChunkIndex = 0;
                 currentChunkTime = 0;
                 savePosition();
-                setMenuOpen(false);
 
-                requestAnimationFrame(() => {
-                    ignoreScrollUntil = Date.now() + 200;
-                    textScrollArea.scrollTop = 0;
-                    targetScrollTop = 0;
-                });
+                if (!keepMenuOpen) {
+                    setMenuOpen(false);
+                    requestAnimationFrame(() => {
+                        ignoreScrollUntil = Date.now() + 200;
+                        textScrollArea.scrollTop = 0;
+                        targetScrollTop = 0;
+                    });
+                }
 
                 await startPreparation(false);
-                if (radioNative.checked) {
-                    speakNativeFrom(0);
-                } else if (audioBlobs[0]) {
-                    playPiperChunk(0, 0, null);
+                if (!keepMenuOpen) {
+                    if (radioNative.checked) {
+                        speakNativeFrom(0);
+                    } else if (audioBlobs[0]) {
+                        playPiperChunk(0, 0, null);
+                    }
                 }
             }
 
@@ -910,21 +989,50 @@
                     const sel = getSelectedRangeForThread(thread.id);
                     const hasSelection = !!sel;
                     const hasTextPearls = thread.pearls.some(p => p.text && p.text.trim());
-                    const pendingOcrCount = thread.pearls.filter(p => p.status === 'image' || !(p.text && p.text.trim())).length;
+                    const pendingOcrCount = thread.pearls.filter(p => (p.status === 'image' || p.status === 'text_broken') && !p.noDate && p.status !== 'image_broken').length;
                     const missingAudioCount = thread.pearls.filter(p => p.text && p.text.trim() && p.status === 'text').length;
 
                     const pearlsHtml = thread.pearls.length
                         ? thread.pearls.map((p, idx) => {
-                            const effectiveStatus = !(p.text && p.text.trim()) ? 'image' : (p.status === 'audio' ? 'audio' : 'text');
-                            const title = effectiveStatus === 'image' ? 'Image en attente (OCR requis)' : (effectiveStatus === 'text' ? 'Texte converti (audio manquant)' : 'Audio prêt');
+                            const isProc = processingPearlIds.has(p.id);
+                            let effectiveStatus = p.status || 'image';
+                            if (effectiveStatus !== 'image_broken' && effectiveStatus !== 'text_broken') {
+                                effectiveStatus = !(p.text && p.text.trim()) ? 'image' : (p.status === 'audio' ? 'audio' : 'text');
+                            }
+                            const isBroken = effectiveStatus === 'image_broken' || effectiveStatus === 'text_broken';
+                            const borderClass = isBroken ? 'border-[#FF4D4D]' : 'border-[#FFD600]/60';
+                            const colorClass = isBroken ? 'text-[#FF4D4D]' : 'text-[#FFD600]';
                             const isSelected = sel && idx >= sel.min && idx <= sel.max;
                             const pct = Math.max(0, Math.min(100, Math.round(p.progress || 0)));
                             const iconSvg = PEARL_ICONS[effectiveStatus] || PEARL_ICONS.image;
                             const selRing = isSelected ? 'ring-2 ring-white ring-offset-2 ring-offset-[#111111]' : '';
-                            return `<button type="button" data-pearl-idx="${idx}" data-thread-id="${thread.id}" title="${title} (${pct}%)" class="relative overflow-hidden w-11 h-12 rounded-xl bg-black border border-[#FFD600]/60 tap-active cursor-pointer ${selRing}">
-                                <span class="absolute inset-0 flex items-center justify-center text-[#FFD600]">${iconSvg}</span>
-                                <span class="absolute inset-0 flex items-center justify-center bg-[#FFD600] text-black pointer-events-none" style="clip-path: inset(0 ${100 - pct}% 0 0);">${iconSvg}</span>
-                            </button>`;
+                            const procClass = isProc ? 'pearl-processing' : '';
+
+                            let metaLine1 = p.noDate ? 'p.+?' : `p.${idx + 1}`;
+                            let metaLine2 = '';
+                            let metaLine3 = '';
+
+                            if (effectiveStatus === 'text' || effectiveStatus === 'audio') {
+                                metaLine2 = (p.text || '').trim().slice(0, 14) || 'texte';
+                            } else if (effectiveStatus === 'text_broken') {
+                                metaLine2 = p.errorCode || 'ERR';
+                            } else if (effectiveStatus === 'image_broken') {
+                                metaLine2 = '?.?';
+                                metaLine3 = '?.?';
+                            } else {
+                                metaLine2 = p.dateSource === 'EXIF' ? 'EXIF' : (p.dateSource === 'NOM' ? 'NOM' : '?.?');
+                                metaLine3 = p.takenAt ? formatShortDate(p.takenAt) : '?.?';
+                            }
+
+                            return `<div class="flex flex-col items-center gap-0.5 w-[58px]">
+                                <button type="button" data-pearl-idx="${idx}" data-thread-id="${thread.id}" class="relative overflow-hidden w-12 h-12 rounded-xl bg-black border ${borderClass} tap-active cursor-pointer ${selRing} ${procClass}">
+                                    <span class="absolute inset-0 flex items-center justify-center ${colorClass}">${iconSvg}</span>
+                                    ${!isBroken ? `<span class="absolute inset-0 flex items-center justify-center bg-[#FFD600] text-black pointer-events-none" style="clip-path: inset(0 ${100 - pct}% 0 0);">${iconSvg}</span>` : ''}
+                                </button>
+                                <span class="text-[9px] font-black leading-none ${isBroken ? 'text-[#FF6B6B]' : 'text-[#FFD600]'} truncate max-w-full">${metaLine1}</span>
+                                <span class="text-[8px] font-bold leading-none ${effectiveStatus === 'text_broken' ? 'text-[#FF6B6B]' : 'text-[#BBBBBB]'} truncate max-w-full">${metaLine2}</span>
+                                ${metaLine3 ? `<span class="text-[7px] leading-none text-[#888888] truncate max-w-full">${metaLine3}</span>` : ''}
+                            </div>`;
                         }).join('')
                         : `<span class="text-xs text-[#777777] italic">Aucune perle pour le moment.</span>`;
 
@@ -961,14 +1069,14 @@
                     const retryOcrBtn = pendingOcrCount > 0 ? `
                         <button type="button" data-retry-ocr-thread="${thread.id}" class="w-full py-2.5 px-3 rounded-xl bg-[#222222] hover:bg-[#2F2F2F] text-[#FFD600] border border-[#FFD600] font-extrabold text-xs flex items-center justify-center gap-2 tap-active cursor-pointer">
                             <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
-                            <span>Relancer OCR Gemini (${pendingOcrCount} en attente)</span>
+                            <span>Lancer l'OCR Gemini (${pendingOcrCount} page${pendingOcrCount > 1 ? 's' : ''})</span>
                         </button>
                     ` : '';
 
                     const genAudioBtn = missingAudioCount > 0 ? `
                         <button type="button" data-gen-audio-thread="${thread.id}" class="w-full py-2.5 px-3 rounded-xl bg-[#222222] hover:bg-[#2F2F2F] text-[#FFD600] border border-[#FFD600] font-extrabold text-xs flex items-center justify-center gap-2 tap-active cursor-pointer">
                             <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>
-                            <span>Générer les audios manquants (${missingAudioCount})</span>
+                            <span>Générer les audios (${missingAudioCount})</span>
                         </button>
                     ` : '';
 
@@ -989,7 +1097,7 @@
                         </div>
 
                         ${thread.open ? `
-                            <div class="flex flex-wrap items-center gap-2 pt-1">
+                            <div class="flex flex-wrap items-start gap-2 pt-1">
                                 ${pearlsHtml}
                             </div>
                             ${retryOcrBtn}
@@ -1026,22 +1134,21 @@
                         const t = threads.find(x => x.id === btn.dataset.playThread);
                         if (!t) return;
                         const sel = getSelectedRangeForThread(t.id);
-                        launchThreadOrSelection(t, sel);
+                        launchThreadOrSelection(t, sel, false);
                     });
                 });
                 threadsContainer.querySelectorAll('[data-retry-ocr-thread]').forEach(btn => {
                     btn.addEventListener('click', () => {
                         const t = threads.find(x => x.id === btn.dataset.retryOcrThread);
                         if (!t) return;
-                        retryPendingOcrForThread(t);
+                        runOcrQueueForThread(t);
                     });
                 });
                 threadsContainer.querySelectorAll('[data-gen-audio-thread]').forEach(btn => {
                     btn.addEventListener('click', () => {
                         const t = threads.find(x => x.id === btn.dataset.genAudioThread);
                         if (!t) return;
-                        const sel = getSelectedRangeForThread(t.id);
-                        launchThreadOrSelection(t, sel);
+                        generateAudiosForThread(t);
                     });
                 });
                 threadsContainer.querySelectorAll('[data-edit-thread]').forEach(btn => {
@@ -1748,8 +1855,10 @@
                         await saveChunkToDB(currentTextHash, i, audioBlobs[i]);
                         const done = audioBlobs.filter(Boolean).length;
                         setButtonProgress(Math.round((done / textChunks.length) * 100), true);
-                        if (done === 1) syncActiveThreadAudioStatus(true);
-                        if (done === textChunks.length) setStatus(`Audio prêt (${done}/${textChunks.length}).`);
+                        if (done === textChunks.length) {
+                            syncActiveThreadAudioStatus(true);
+                            setStatus(`Audio prêt (${done}/${textChunks.length}).`);
+                        }
 
                         await sleep(80);
                     }
@@ -1958,17 +2067,45 @@
                         img.onerror = () => { URL.revokeObjectURL(objUrl); reject(new Error('img_decode_fail')); };
                         img.src = objUrl;
                     });
-                } catch (_) {
-                    if (typeof createImageBitmap === 'function') {
-                        try {
-                            const bmp = await createImageBitmap(file);
-                            const res = drawToDataUrl(bmp, bmp.width, bmp.height);
-                            bmp.close?.();
-                            return res;
-                        } catch (_) {}
-                    }
-                    throw new Error('Impossible de décoder cette image.');
+                } catch (_) {}
+
+                if (typeof createImageBitmap === 'function') {
+                    try {
+                        const bmp = await createImageBitmap(file);
+                        const res = drawToDataUrl(bmp, bmp.width, bmp.height);
+                        bmp.close?.();
+                        return res;
+                    } catch (_) {}
                 }
+
+                try {
+                    const rawDataUrl = await new Promise((resolve, reject) => {
+                        const reader = new FileReader();
+                        reader.onload = () => resolve(reader.result);
+                        reader.onerror = () => reject(new Error('filereader_fail'));
+                        reader.readAsDataURL(file);
+                    });
+                    if (typeof rawDataUrl === 'string' && rawDataUrl.startsWith('data:image/')) {
+                        try {
+                            return await new Promise((resolve, reject) => {
+                                const img = new Image();
+                                img.onload = () => {
+                                    try {
+                                        resolve(drawToDataUrl(img, img.naturalWidth || img.width, img.naturalHeight || img.height));
+                                    } catch (e) {
+                                        reject(e);
+                                    }
+                                };
+                                img.onerror = () => reject(new Error('img_dataurl_fail'));
+                                img.src = rawDataUrl;
+                            });
+                        } catch (_) {
+                            return rawDataUrl;
+                        }
+                    }
+                } catch (_) {}
+
+                throw new Error('Impossible de décoder cette image.');
             }
 
             let cachedGeminiModel = null;
@@ -2000,6 +2137,7 @@
                 candidateModels.push('gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.0-flash');
 
                 const tried = new Set();
+                let lastCode = 'ERR';
                 let lastError = 'Indisponible';
 
                 const tryModel = async (model) => {
@@ -2014,8 +2152,17 @@
                         const d = await resp.json();
                         return (d?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
                     }
-                    if (resp.status === 429) throw new Error('Quota Gemini épuisé (429)');
-                    if (resp.status === 400 || resp.status === 403) throw new Error(`Clé Gemini refusée (${resp.status})`);
+                    lastCode = String(resp.status);
+                    if (resp.status === 429) {
+                        const err = new Error('Quota Gemini épuisé (429)');
+                        err.code = '429';
+                        throw err;
+                    }
+                    if (resp.status === 400 || resp.status === 403) {
+                        const err = new Error(`Clé Gemini refusée (${resp.status})`);
+                        err.code = String(resp.status);
+                        throw err;
+                    }
                     lastError = `Gemini indisponible (${resp.status})`;
                     return null;
                 };
@@ -2031,59 +2178,78 @@
                     if (out !== null) return out;
                 }
 
-                throw new Error(lastError);
+                const finalErr = new Error(lastError);
+                finalErr.code = lastCode;
+                throw finalErr;
             }
 
-            async function retryPendingOcrForThread(thread) {
+            async function runOcrQueueForThread(thread) {
                 if (!thread || isOcrRunning) return;
                 const geminiKey = geminiApiKeyInput.value.trim();
                 if (!geminiKey) {
                     setStatus('Renseignez d’abord votre clé API Gemini dans les paramètres.', true);
                     return;
                 }
-                const pending = thread.pearls.filter(p => p.status === 'image');
-                if (!pending.length) return;
+                const eligible = thread.pearls.filter(p => (p.status === 'image' || p.status === 'text_broken') && !p.noDate && p.status !== 'image_broken');
+                if (!eligible.length) {
+                    setStatus('Aucune image éligible à convertir dans ce fil.');
+                    return;
+                }
 
                 isOcrRunning = true;
                 let converted = 0;
                 try {
-                    for (let i = 0; i < pending.length; i++) {
-                        const pearl = pending[i];
-                        setStatus(`Relance OCR Gemini (${i + 1}/${pending.length})...`);
+                    for (let i = 0; i < eligible.length; i++) {
+                        const pearl = eligible[i];
+                        processingPearlIds.add(pearl.id);
+                        renderThreads();
+                        setStatus(`OCR Gemini (${i + 1}/${eligible.length})...`);
+
                         const dataUrl = await loadPendingImage(pearl.imgHash);
                         if (!dataUrl) {
-                            setStatus(`Image introuvable en cache pour la page ${i + 1}.`, true);
+                            pearl.status = 'text_broken';
+                            pearl.errorCode = 'NOIMG';
+                            processingPearlIds.delete(pearl.id);
+                            saveThreads();
+                            renderThreads();
                             continue;
                         }
                         try {
                             const text = await extractTextWithGemini(dataUrl, geminiKey);
-                            const norm = normalizeTextForDupCheck(text);
-                            pearl.text = text;
-                            pearl.textNorm = norm;
-                            pearl.status = 'text';
-                            await deletePendingImage(pearl.imgHash);
-                            converted++;
-                            sortThreadPearls(thread);
+                            if (!text) {
+                                pearl.status = 'text_broken';
+                                pearl.errorCode = 'VIDE';
+                            } else {
+                                pearl.text = text;
+                                pearl.textNorm = normalizeTextForDupCheck(text);
+                                pearl.status = 'text';
+                                pearl.errorCode = '';
+                                await deletePendingImage(pearl.imgHash);
+                                converted++;
+                            }
+                        } catch (err) {
+                            pearl.status = 'text_broken';
+                            pearl.errorCode = err.code || 'ERR';
+                            setStatus(`OCR page ${i + 1} : ${err.message}`, true);
+                        } finally {
+                            processingPearlIds.delete(pearl.id);
                             saveThreads();
                             renderThreads();
                             renderBannerTitle(0);
-                        } catch (err) {
-                            setStatus(`Gemini : ${err.message} — image conservée en attente.`, true);
                         }
                         await sleep(120);
                     }
                     if (converted > 0) {
                         const fullThreadText = thread.pearls.filter(x => x.text).map(x => x.text).join('\n\n');
-                        if (fullThreadText && thread.id === activeThreadId && !isSpeaking && !isPaused) {
+                        if (fullThreadText && thread.id === activeThreadId) {
                             const introBlock = getThreadIntroBlock(thread);
                             currentText = introBlock ? `${introBlock}\n\n${fullThreadText}` : fullThreadText;
                             readerText.textContent = currentText;
-                            currentChunkIndex = 0;
-                            currentChunkTime = 0;
                             savePosition();
-                            startPreparation(false);
                         }
-                        setStatus(`${converted}/${pending.length} page(s) convertie(s) avec Gemini.`);
+                        setStatus(`OCR terminé : ${converted}/${eligible.length} page(s) convertie(s).`);
+                    } else {
+                        setStatus(`OCR terminé : aucune page convertie.`, true);
                     }
                 } finally {
                     isOcrRunning = false;
@@ -2092,152 +2258,74 @@
 
             async function handleImageFiles(files) {
                 if (!files.length) return;
-                const filesWithMeta = await Promise.all([...files].map(async (file) => {
-                    const exifTs = await getExifTakenAt(file);
-                    return { file, takenAt: exifTs || file.lastModified || 0 };
-                }));
-                filesWithMeta.sort((a, b) => {
-                    if (a.takenAt !== b.takenAt) return a.takenAt - b.takenAt;
-                    return (a.file.name || '').localeCompare(b.file.name || '', undefined, { numeric: true, sensitivity: 'base' });
-                });
-
                 const thread = getActiveThread();
                 if (!thread) { setStatus('Créez d’abord un fil de lecture.', true); return; }
-                const geminiKey = geminiApiKeyInput.value.trim();
-                const tryGemini = useGeminiApiCheckbox.checked && !!geminiKey;
 
                 thread.open = true;
-                isOcrRunning = true;
                 let addedCount = 0;
-                let pendingCount = 0;
-                let skippedDuplicates = 0;
+                let brokenCount = 0;
 
-                try {
-                    for (let i = 0; i < filesWithMeta.length; i++) {
-                        const { file, takenAt } = filesWithMeta[i];
-                        setStatus(`Page ${i + 1}/${filesWithMeta.length} : préparation...`);
-                        let dataUrl;
-                        try {
-                            dataUrl = await fileToCleanJpegDataUrl(file);
-                        } catch (decErr) {
-                            setStatus(`Page ${i + 1}/${filesWithMeta.length} ignorée : format non lisible (${file.name || 'image'}).`, true);
-                            continue;
-                        }
-                        const imgHash = simpleHash(dataUrl);
+                for (let i = 0; i < files.length; i++) {
+                    const file = files[i];
+                    setStatus(`Import ${i + 1}/${files.length} : lecture métadonnées...`);
 
-                        if (thread.pearls.some(p => p.imgHash && p.imgHash === imgHash)) {
-                            skippedDuplicates++;
-                            setStatus(`Doublon d'image ignoré (${i + 1}/${filesWithMeta.length}).`);
-                            continue;
-                        }
-
-                        const pearl = {
-                            id: `p_${Date.now()}_${i}`,
-                            status: 'image',
-                            imgHash,
-                            text: '',
-                            textNorm: '',
-                            progress: 0,
-                            takenAt,
-                            fileName: file.name || ''
-                        };
-                        thread.pearls.push(pearl);
-                        sortThreadPearls(thread);
-                        saveThreads();
-                        renderThreads();
-
-                        if (!tryGemini) {
-                            await savePendingImage(imgHash, dataUrl);
-                            pendingCount++;
-                            setStatus(`Image enregistrée en attente (${i + 1}/${filesWithMeta.length}) — activez Gemini OCR.`);
-                            continue;
-                        }
-
-                        let text = '';
-                        try {
-                            text = await extractTextWithGemini(dataUrl, geminiKey);
-                        } catch (err) {
-                            await savePendingImage(imgHash, dataUrl);
-                            pendingCount++;
-                            setStatus(`Gemini : ${err.message} — image conservée en attente.`, true);
-                            continue;
-                        }
-
-                        const norm = normalizeTextForDupCheck(text);
-                        const isTextDup = norm.length > 20 && thread.pearls.some(p => p.id !== pearl.id && (p.textNorm || normalizeTextForDupCheck(p.text)) === norm);
-                        if (isTextDup) {
-                            thread.pearls = thread.pearls.filter(p => p.id !== pearl.id);
-                            skippedDuplicates++;
-                            saveThreads();
-                            renderThreads();
-                            setStatus(`Doublon de texte ignoré (déjà dans ce fil).`);
-                            continue;
-                        }
-
-                        pearl.text = text;
-                        pearl.textNorm = norm;
-                        pearl.status = 'text';
-                        addedCount++;
-                        sortThreadPearls(thread);
-                        saveThreads();
-                        renderThreads();
-                        renderBannerTitle(0);
-
-                        const isActiveListening = (isSpeaking || isPaused) && thread.id === activeThreadId;
-                        const isLastPearl = thread.pearls[thread.pearls.length - 1]?.id === pearl.id;
-                        if (isActiveListening && currentText && isLastPearl) {
-                            const appendPrefix = '\n\n';
-                            const baseOffset = currentText.length + appendPrefix.length;
-                            currentText += appendPrefix + text;
-                            readerText.textContent = currentText;
-
-                            const maxC = (useGeminiTtsCheckbox.checked && geminiKey) ? GEMINI_TTS_MAX_CHARS : CHUNK_TARGET_LEN;
-                            const newSplit = splitTextGeneric(text, maxC);
-                            newSplit.chunks.forEach((ch, idxNew) => {
-                                textChunks.push(ch);
-                                chunkCharOffsets.push(baseOffset + newSplit.offsets[idxNew]);
-                                audioBlobs.push(null);
-                            });
-                            savePosition();
-                        }
-
-                        await sleep(80);
-                    }
-
-                    sortThreadPearls(thread);
-                    const fullThreadText = thread.pearls.filter(x => x.text).map(x => x.text).join('\n\n');
-                    if (fullThreadText) {
-                        const isActiveListening = (isSpeaking || isPaused) && thread.id === activeThreadId;
-                        if (!isActiveListening) {
-                            const introBlock = getThreadIntroBlock(thread);
-                            currentText = introBlock ? `${introBlock}\n\n${fullThreadText}` : fullThreadText;
-                            readerText.textContent = currentText;
-                            if (addedCount > 0) {
-                                textScrollArea.scrollTop = 0;
-                                currentChunkIndex = 0;
-                                currentChunkTime = 0;
-                                savePosition();
-                            }
+                    let takenAt = null;
+                    let dateSource = '';
+                    const exifTs = await getExifTakenAt(file);
+                    if (exifTs) {
+                        takenAt = exifTs;
+                        dateSource = 'EXIF';
+                    } else {
+                        const fromName = parseSortKeyFromFileName(file.name);
+                        if (fromName) {
+                            takenAt = fromName;
+                            dateSource = 'NOM';
+                        } else if (file.lastModified) {
+                            takenAt = file.lastModified;
+                            dateSource = 'NOM';
                         }
                     }
-                    if (skippedDuplicates > 0 && addedCount === 0 && pendingCount === 0) {
-                        setStatus(`Aucun ajout : ${skippedDuplicates} doublon(s) déjà présent(s).`);
-                    } else if (pendingCount > 0 && addedCount === 0) {
-                        setStatus(`${pendingCount} image(s) en attente d'OCR Gemini.`);
+
+                    let dataUrl = null;
+                    let decodeOk = true;
+                    try {
+                        dataUrl = await fileToCleanJpegDataUrl(file);
+                    } catch (_) {
+                        decodeOk = false;
                     }
-                } catch (err) {
-                    setStatus(`Erreur d'analyse OCR : ${err.message || err}`, true);
-                } finally {
-                    isOcrRunning = false;
-                    if (addedCount > 0 && currentText) {
-                        const hasMissing = audioBlobs.some(b => !b) || textChunks.length === 0;
-                        if ((isSpeaking || isPaused) && thread.id === activeThreadId && hasMissing) {
-                            generateMissingChunksInBackground(prepGenerationId);
-                        } else if (!isSpeaking && !isPaused) {
-                            startPreparation(false);
-                        }
+
+                    const noDate = !takenAt || !decodeOk;
+                    const imgHash = dataUrl ? simpleHash(dataUrl) : `err_${Date.now()}_${i}`;
+
+                    if (dataUrl && thread.pearls.some(p => p.imgHash && p.imgHash === imgHash)) {
+                        setStatus(`Doublon d'image ignoré (${i + 1}/${files.length}).`);
+                        continue;
                     }
+
+                    if (dataUrl) await savePendingImage(imgHash, dataUrl);
+
+                    const pearl = {
+                        id: `p_${Date.now()}_${i}`,
+                        status: noDate ? 'image_broken' : 'image',
+                        noDate,
+                        dateSource: noDate ? '' : dateSource,
+                        imgHash,
+                        text: '',
+                        textNorm: '',
+                        errorCode: '',
+                        progress: 0,
+                        takenAt: noDate ? 0 : takenAt,
+                        fileName: file.name || ''
+                    };
+                    thread.pearls.push(pearl);
+                    if (noDate) brokenCount++;
+                    else addedCount++;
                 }
+
+                sortThreadPearls(thread);
+                saveThreads();
+                renderThreads();
+                setStatus(`${addedCount} perle(s) ajoutée(s)${brokenCount ? `, ${brokenCount} non datée(s)/illisible(s)` : ''}. Touchez « Lancer l'OCR Gemini ».`);
             }
 
             galleryInput.addEventListener('change', async (e) => { await handleImageFiles(Array.from(e.target.files || [])); galleryInput.value = ''; });
