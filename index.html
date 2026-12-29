@@ -171,7 +171,7 @@
                 </svg>
                 <div class="flex items-baseline gap-2">
                     <h1 class="text-3xl sm:text-4xl font-black tracking-widest uppercase leading-none">LISEUSE</h1>
-                    <span class="text-xs font-extrabold tracking-normal opacity-75 leading-none">v3.9.15</span>
+                    <span class="text-xs font-extrabold tracking-normal opacity-75 leading-none">v3.9.16</span>
                 </div>
             </div>
             <button id="btnToggleMenu" type="button" aria-label="Ouvrir ou fermer le menu" class="h-full aspect-square flex items-center justify-center border-l-4 border-black text-black hover:bg-[#FFE44D] tap-active cursor-pointer shrink-0">
@@ -318,7 +318,7 @@
                                     </div>
                                 </label>
                             </div>
-                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.15-piper — Boutons Lire &amp; Supprimer sélection en bas du fil</p>
+                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.16-piper — Bouton Lire garanti + libellé Supprimer les perles sélectionnées</p>
                         </section>
 
                         <section class="slide-panel px-5 py-6 flex flex-col gap-4">
@@ -353,7 +353,7 @@
                                 </button>
                             </div>
 
-                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.15-piper — Correctif bouton Lire + réorganisation des actions du fil</p>
+                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.16-piper — Bouton Lire garanti + libellé complet suppression</p>
                         </section>
 
                     </div>
@@ -909,7 +909,7 @@
 
                     const sel = getSelectedRangeForThread(thread.id);
                     const hasSelection = !!sel;
-                    const hasTextPearls = thread.pearls.some(p => p.text && p.text.trim());
+                    const hasTextPearls = thread.pearls.some(p => (p.text && p.text.trim()) || p.status === 'text' || p.status === 'audio');
 
                     const pearlsHtml = thread.pearls.length
                         ? thread.pearls.map((p, idx) => {
@@ -942,16 +942,16 @@
                         : 'Lire';
 
                     const bottomPlayBtn = hasTextPearls ? `
-                        <button type="button" data-play-thread="${thread.id}" class="min-h-[54px] px-3 py-2 rounded-xl bg-[#FFD600] hover:bg-[#FFE44D] text-black font-black text-sm flex items-center justify-center gap-2 tap-active cursor-pointer">
+                        <button type="button" data-play-thread="${thread.id}" class="col-span-2 w-full min-h-[54px] px-3 py-2 rounded-xl bg-[#FFD600] hover:bg-[#FFE44D] text-black font-black text-base flex items-center justify-center gap-2 tap-active cursor-pointer">
                             <svg class="w-6 h-6 shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
-                            <span class="leading-tight text-left">${playBtnLabel}</span>
+                            <span class="leading-tight">${playBtnLabel}</span>
                         </button>
                     ` : '';
 
                     const bottomDeleteSelBtn = hasSelection ? `
-                        <button type="button" data-delete-sel-thread="${thread.id}" title="Supprimer la sélection" aria-label="Supprimer les pages sélectionnées" class="min-h-[54px] px-3 py-2 rounded-xl bg-[#222222] hover:bg-[#333333] text-[#FFD600] border border-[#FFD600] font-extrabold text-sm flex items-center justify-center gap-2 tap-active cursor-pointer">
+                        <button type="button" data-delete-sel-thread="${thread.id}" title="Supprimer les perles sélectionnées" aria-label="Supprimer les perles sélectionnées" class="col-span-2 w-full min-h-[48px] px-3 py-2 rounded-xl bg-[#222222] hover:bg-[#333333] text-[#FFD600] border border-[#FFD600] font-extrabold text-sm flex items-center justify-center gap-2 tap-active cursor-pointer">
                             <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
-                            <span class="leading-tight text-left">Supprimer</span>
+                            <span class="leading-tight">Supprimer les perles sélectionnées</span>
                         </button>
                     ` : '';
 
