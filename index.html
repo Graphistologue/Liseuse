@@ -197,7 +197,7 @@
                 </svg>
                 <div class="flex items-baseline gap-2">
                     <h1 class="text-3xl sm:text-4xl font-black tracking-widest uppercase leading-none">LISEUSE</h1>
-                    <span class="text-xs font-extrabold tracking-normal opacity-75 leading-none">v3.9.26</span>
+                    <span class="text-xs font-extrabold tracking-normal opacity-75 leading-none">v3.9.29</span>
                 </div>
             </div>
             <button id="btnToggleMenu" type="button" aria-label="Ouvrir ou fermer le menu" class="h-full aspect-square flex items-center justify-center border-l-4 border-black text-black hover:bg-[#FFE44D] tap-active cursor-pointer shrink-0">
@@ -267,6 +267,7 @@
                             <div class="pt-2 border-t border-[#2E2E2E] flex flex-col gap-2.5 pb-6">
                                 <button id="btnSampleText" type="button" class="w-full min-h-[48px] px-4 py-2.5 rounded-xl bg-[#1A1A1A] hover:bg-[#2A2A2A] text-[#FFD600] border border-[#FFD600] font-bold text-base cursor-pointer">Recharger le texte d'exemple</button>
                             </div>
+                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.29-piper — Cache 100% par perle</p>
                         </section>
 
                         <section class="slide-panel px-5 py-5 flex flex-col gap-6 text-lg">
@@ -344,7 +345,7 @@
                                     </div>
                                 </label>
                             </div>
-                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.26-piper — Diagnostic OCR</p>
+                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.29-piper — Cache 100% par perle</p>
                         </section>
 
                         <section class="slide-panel px-5 py-6 flex flex-col gap-4">
@@ -379,7 +380,7 @@
                                 </button>
                             </div>
 
-                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.26-piper — Diagnostic OCR</p>
+                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.29-piper — Cache 100% par perle</p>
                         </section>
 
                     </div>
@@ -749,6 +750,13 @@
 
                     const pearls = t.pearls.filter(p => p.text);
                     if (!pearls.length) return;
+                    pearls.forEach(p => {
+                        const pt = (p.text || '').trim();
+                        if (!pt) return;
+                        const ph = simpleHash(pt);
+                        valid.add(ph);
+                        valid.add(`gemtts_${ph}`);
+                    });
                     const combined = pearls.map(p => p.text).join('\n\n').trim();
                     if (!combined) return;
                     const h = simpleHash(combined);
@@ -829,19 +837,19 @@
                     for (const t of threads) {
                         const valid = t.pearls.filter(p => p.text && p.text.trim());
                         if (!valid.length) continue;
-                        const combined = valid.map(p => p.text).join('\n\n').trim();
-                        if (!combined) continue;
 
-                        const piperHash = simpleHash(combined);
-                        const geminiHash = `gemtts_${piperHash}`;
-                        const exists = (await hasKey(`${piperHash}_0`)) || (await hasKey(`${geminiHash}_0`));
-                        if (exists) {
-                            t.pearls.forEach(p => {
-                                if (p.status === 'text' && p.text && p.text.trim()) {
-                                    p.status = 'audio';
-                                    changed = true;
-                                }
-                            });
+                        for (const p of valid) {
+                            const ph = simpleHash(p.text.trim());
+                            const gh = `gemtts_${ph}`;
+                            const pExists = (await hasKey(`${ph}_0`)) || (await hasKey(`${gh}_0`));
+
+                            if (pExists && p.status === 'text') {
+                                p.status = 'audio';
+                                changed = true;
+                            } else if (!pExists && p.status === 'audio') {
+                                p.status = 'text';
+                                changed = true;
+                            }
                         }
                     }
                     if (changed) {
@@ -1055,6 +1063,7 @@
                     if (subset.length) selectedPearls = subset;
                 }
 
+                activePlaylistPearls = selectedPearls;
                 const introBlock = getThreadIntroBlock(thread);
                 const contentText = selectedPearls.map(x => x.text).join('\n\n');
                 currentText = introBlock ? `${introBlock}\n\n${contentText}` : contentText;
@@ -1485,7 +1494,9 @@
 
             let currentText = '';
             let currentTextHash = '';
+            let activePlaylistPearls = [];
             let textChunks = [];
+            let chunkMeta = [];
             let chunkCharOffsets = [];
             let audioBlobs = [];
             let currentChunkIndex = 0;
@@ -1986,7 +1997,14 @@
                         setStatus(`3/3 — Génération bloc ${i + 1}/${textChunks.length}...`, false, 'piper_gen');
                         audioBlobs[i] = await piperSession.predict(textChunks[i]);
                         if (myGen !== prepGenerationId) return;
-                        await saveChunkToDB(currentTextHash, i, audioBlobs[i]);
+
+                        const meta = chunkMeta[i];
+                        if (meta) {
+                            await saveChunkToDB(meta.cacheKey, meta.localIdx, audioBlobs[i]);
+                        } else {
+                            await saveChunkToDB(currentTextHash, i, audioBlobs[i]);
+                        }
+
                         const done = audioBlobs.filter(Boolean).length;
                         setButtonProgress(Math.round((done / textChunks.length) * 100), true);
                         if (done === textChunks.length) {
@@ -2005,51 +2023,73 @@
             async function startPreparation(isInitialRestore = false) {
                 const myGen = ++prepGenerationId;
                 const clean = (currentText || '').trim();
-                if (!clean) { textChunks = []; audioBlobs = []; setButtonProgress(0, false); setStatus('Aucun texte. Touchez ☰ pour ajouter des perles.'); return; }
+                if (!clean) { textChunks = []; chunkMeta = []; audioBlobs = []; setButtonProgress(0, false); setStatus('Aucun texte. Touchez ☰ pour ajouter des perles.'); return; }
                 if (radioNative.checked) { setButtonProgress(100, true); syncActiveThreadAudioStatus(true); setStatus('Mode Voix du téléphone prêt.'); return; }
 
                 const geminiKey = geminiApiKeyInput.value.trim();
-                if (useGeminiTtsCheckbox.checked && geminiKey) {
-                    const geminiHash = `gemtts_${simpleHash(clean)}`;
-                    const gemSplit = splitTextGeneric(clean, GEMINI_TTS_MAX_CHARS);
-                    const totalGem = gemSplit.chunks.length;
-                    const savedGemBlobs = await loadChunksFromDB(geminiHash, totalGem);
+                const useGemini = useGeminiTtsCheckbox.checked && !!geminiKey;
+
+                // Mode 100 % par perle (aucun hash global du fil)
+                if (activePlaylistPearls && activePlaylistPearls.length > 0) {
+                    const nextChunks = [];
+                    const nextMeta = [];
+                    const nextOffsets = [];
+                    const nextBlobs = [];
+
+                    const activeThread = getActiveThread();
+                    const introBlock = activeThread ? getThreadIntroBlock(activeThread) : '';
+                    let charCursor = 0;
+
+                    if (introBlock) {
+                        const iKey = `title_${simpleHash(introBlock)}`;
+                        const iSaved = await loadChunksFromDB(iKey, 1);
+                        nextChunks.push(introBlock);
+                        nextMeta.push({ cacheKey: iKey, localIdx: 0 });
+                        nextOffsets.push(charCursor);
+                        nextBlobs.push(iSaved[0] || null);
+                        charCursor += introBlock.length + 2;
+                    }
+
+                    for (const pearl of activePlaylistPearls) {
+                        const pText = (pearl.text || '').trim();
+                        if (!pText) continue;
+                        const pHash = useGemini ? `gemtts_${simpleHash(pText)}` : simpleHash(pText);
+                        const pSplit = splitTextGeneric(pText, useGemini ? GEMINI_TTS_MAX_CHARS : CHUNK_TARGET_LEN);
+                        const pSaved = await loadChunksFromDB(pHash, pSplit.chunks.length);
+                        for (let k = 0; k < pSplit.chunks.length; k++) {
+                            nextChunks.push(pSplit.chunks[k]);
+                            nextMeta.push({ cacheKey: pHash, localIdx: k });
+                            nextOffsets.push(charCursor + pSplit.offsets[k]);
+                            nextBlobs.push(pSaved[k] || null);
+                        }
+                        charCursor += pText.length + 2;
+                    }
+
                     if (myGen !== prepGenerationId) return;
-                    if (savedGemBlobs.filter(Boolean).length === totalGem && totalGem > 0) {
-                        currentTextHash = geminiHash; textChunks = gemSplit.chunks; chunkCharOffsets = gemSplit.offsets; audioBlobs = savedGemBlobs;
-                        currentChunkIndex = Math.min(currentChunkIndex, totalGem - 1);
+                    textChunks = nextChunks;
+                    chunkMeta = nextMeta;
+                    chunkCharOffsets = nextOffsets;
+                    audioBlobs = nextBlobs;
+                    currentTextHash = activePlaylistPearls.length === 1 ? simpleHash(activePlaylistPearls[0].text.trim()) : '';
+
+                    if (currentChunkIndex >= textChunks.length) { currentChunkIndex = 0; currentChunkTime = 0; }
+                    const readyCount = audioBlobs.filter(Boolean).length;
+                    if (readyCount === textChunks.length && textChunks.length > 0) {
                         setButtonProgress(100, true); syncActiveThreadAudioStatus(true);
-                        setStatus(`Audio Gemini restauré (${totalGem}/${totalGem}).`);
+                        setStatus(`Audio prêt (${readyCount}/${textChunks.length}).`);
                         return;
                     }
-                    const quota = getGeminiTtsQuotaState();
-                    if (quota.remaining > 0 && !(quota.resetAt && quota.resetAt > Date.now())) {
-                        try {
-                            currentTextHash = geminiHash; textChunks = gemSplit.chunks; chunkCharOffsets = gemSplit.offsets; audioBlobs = savedGemBlobs;
-                            for (let i = 0; i < totalGem; i++) {
-                                if (myGen !== prepGenerationId) return;
-                                if (audioBlobs[i]) continue;
-                                setButtonProgress(Math.round(((i + 0.3) / totalGem) * 100), i > 0);
-                                setStatus(`Génération audio Gemini (lot ${i + 1}/${totalGem})...`);
-                                audioBlobs[i] = await generateAudioWithGeminiTTS(textChunks[i], geminiKey, 'Kore');
-                                if (myGen !== prepGenerationId) return;
-                                await saveChunkToDB(geminiHash, i, audioBlobs[i]);
-                                setButtonProgress(Math.round((audioBlobs.filter(Boolean).length / totalGem) * 100), true);
-                            }
-                            currentChunkIndex = 0; currentChunkTime = 0;
-                            setButtonProgress(100, true); syncActiveThreadAudioStatus(true);
-                            setStatus(`Audio Gemini prêt (${totalGem}/${totalGem}).`);
-                            return;
-                        } catch (err) {
-                            if (myGen !== prepGenerationId) return;
-                            setStatus(`Gemini Audio : ${err.message} — bascule sur Piper...`, true);
-                        }
-                    }
+                    setButtonProgress(readyCount > 0 ? Math.round((readyCount / textChunks.length) * 100) : 10, readyCount > 0);
+                    await generateMissingChunksInBackground(myGen);
+                    return;
                 }
 
+                // Repli pour texte d'exemple autonome
                 currentTextHash = simpleHash(clean);
                 const split = splitTextGeneric(clean, CHUNK_TARGET_LEN);
-                textChunks = split.chunks; chunkCharOffsets = split.offsets;
+                textChunks = split.chunks;
+                chunkMeta = textChunks.map((_, idx) => ({ cacheKey: currentTextHash, localIdx: idx }));
+                chunkCharOffsets = split.offsets;
                 if (currentChunkIndex >= textChunks.length) { currentChunkIndex = 0; currentChunkTime = 0; }
 
                 const savedBlobs = await loadChunksFromDB(currentTextHash, textChunks.length);
@@ -2509,6 +2549,7 @@
 
             btnSampleText.addEventListener('click', () => {
                 setMenuOpen(false);
+                activePlaylistPearls = [];
                 currentText = SAMPLE_TEXT;
                 readerText.textContent = currentText;
                 textScrollArea.scrollTop = 0;
@@ -2531,7 +2572,9 @@
                 currentText = SAMPLE_TEXT;
             }
             readerText.textContent = currentText;
-            startPreparation(true);
+            // v3.9.27 : plus de régénération automatique au rechargement de la page
+            setButtonProgress(0, false);
+            setStatus('Prêt. Touchez « Générer les audios » ou « Lire ».');
         });
     </script>
     <script>
