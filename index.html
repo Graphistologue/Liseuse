@@ -197,7 +197,7 @@
                 </svg>
                 <div class="flex items-baseline gap-2">
                     <h1 class="text-3xl sm:text-4xl font-black tracking-widest uppercase leading-none">LISEUSE</h1>
-                    <span class="text-xs font-extrabold tracking-normal opacity-75 leading-none">v3.9.30</span>
+                    <span class="text-xs font-extrabold tracking-normal opacity-75 leading-none">v3.9.31</span>
                 </div>
             </div>
             <button id="btnToggleMenu" type="button" aria-label="Ouvrir ou fermer le menu" class="h-full aspect-square flex items-center justify-center border-l-4 border-black text-black hover:bg-[#FFE44D] tap-active cursor-pointer shrink-0">
@@ -267,7 +267,7 @@
                             <div class="pt-2 border-t border-[#2E2E2E] flex flex-col gap-2.5 pb-6">
                                 <button id="btnSampleText" type="button" class="w-full min-h-[48px] px-4 py-2.5 rounded-xl bg-[#1A1A1A] hover:bg-[#2A2A2A] text-[#FFD600] border border-[#FFD600] font-bold text-base cursor-pointer">Recharger le texte d'exemple</button>
                             </div>
-                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.30-piper — Anti-RECITATION récursif</p>
+                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.31-piper — Anti-RECITATION niveau 4</p>
                         </section>
 
                         <section class="slide-panel px-5 py-5 flex flex-col gap-6 text-lg">
@@ -345,7 +345,7 @@
                                     </div>
                                 </label>
                             </div>
-                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.30-piper — Anti-RECITATION récursif</p>
+                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.31-piper — Anti-RECITATION niveau 4</p>
                         </section>
 
                         <section class="slide-panel px-5 py-6 flex flex-col gap-4">
@@ -380,7 +380,7 @@
                                 </button>
                             </div>
 
-                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.30-piper — Anti-RECITATION récursif</p>
+                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.31-piper — Anti-RECITATION niveau 4</p>
                         </section>
 
                     </div>
@@ -2392,7 +2392,7 @@
             }
 
             // OCR Gemini avec dichotomie récursive automatique en cas de RECITATION
-            async function extractTextWithGeminiRecursive(dataUrl, geminiKey, label = 'page entière', depth = 0, maxDepth = 3) {
+            async function extractTextWithGeminiRecursive(dataUrl, geminiKey, label = 'page entière', depth = 0, maxDepth = 4) {
                 try {
                     const text = await extractTextWithGemini(dataUrl, geminiKey);
                     if (depth > 0) {
@@ -2466,7 +2466,7 @@
                             let ocrMeta = { hadRecitation: false, censoredCount: 0 };
                             for (let attempt = 0; attempt < 2; attempt++) {
                                 try {
-                                    ocrMeta = await extractTextWithGeminiRecursive(dataUrl, geminiKey, `p.${i + 1}`, 0, 3);
+                                    ocrMeta = await extractTextWithGeminiRecursive(dataUrl, geminiKey, `p.${i + 1}`, 0, 4);
                                     text = ocrMeta.text;
                                     if (text) break;
                                     if (attempt === 0) {
