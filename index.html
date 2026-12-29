@@ -171,7 +171,7 @@
 
     <!-- ÉCRAN PRINCIPAL UNIQUE (EN-TÊTE PARTAGÉ) -->
     <div class="w-full h-full max-w-xl mx-auto flex flex-col border-x-0 sm:border-x-4 border-white/20">
-        <!-- EN-TÊTE JAUNE UNIQUE : LOGO + LISEUSE + v3.9.9 à gauche, BOUTON ☰/× à droite -->
+        <!-- EN-TÊTE JAUNE UNIQUE : LOGO + LISEUSE + v3.9.10 à gauche, BOUTON ☰/× à droite -->
         <header class="h-[11%] min-h-[68px] flex items-center justify-between border-b-4 border-black bg-[#FFD600] text-black shrink-0 relative z-[60]">
             <div class="flex items-center justify-start gap-2.5 pl-3 select-none">
                 <svg class="w-14 h-14 sm:w-16 sm:h-16 shrink-0" viewBox="170 280 960 760" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
@@ -182,7 +182,7 @@
                 </svg>
                 <div class="flex items-baseline gap-2">
                     <h1 class="text-3xl sm:text-4xl font-black tracking-widest uppercase leading-none">LISEUSE</h1>
-                    <span class="text-xs font-extrabold tracking-normal opacity-75 leading-none">v3.9.9</span>
+                    <span class="text-xs font-extrabold tracking-normal opacity-75 leading-none">v3.9.10</span>
                 </div>
             </div>
             <button id="btnToggleMenu" type="button" aria-label="Ouvrir ou fermer le menu" class="h-full aspect-square flex items-center justify-center border-l-4 border-black text-black hover:bg-[#FFE44D] tap-active cursor-pointer shrink-0">
@@ -383,7 +383,7 @@
                                 </button>
                             </div>
 
-                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.9-piper — Insertion chronologique automatique des perles</p>
+                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.10-piper — Tri chronologique par date EXIF réelle</p>
                         </section>
 
                     </div>
@@ -602,6 +602,82 @@
                     }
                     return 0;
                 });
+            }
+
+            // Lecture légère de la date EXIF DateTimeOriginal (JPEG) sans librairie externe
+            async function getExifTakenAt(file) {
+                try {
+                    const slice = file.slice(0, 128 * 1024);
+                    const buf = await slice.arrayBuffer();
+                    const view = new DataView(buf);
+                    if (view.byteLength < 12 || view.getUint16(0, false) !== 0xFFD8) return null;
+                    let offset = 2;
+                    while (offset + 4 < view.byteLength) {
+                        const marker = view.getUint16(offset, false);
+                        offset += 2;
+                        if (marker === 0xFFE1) {
+                            const length = view.getUint16(offset, false);
+                            const start = offset + 2;
+                            if (start + 6 < view.byteLength && view.getUint32(start, false) === 0x45786966) {
+                                const tiffStart = start + 6;
+                                const little = view.getUint16(tiffStart, false) === 0x4949;
+                                const getU16 = (p) => view.getUint16(p, little);
+                                const getU32 = (p) => view.getUint32(p, little);
+                                const readStr = (p, len) => {
+                                    let s = '';
+                                    for (let k = 0; k < len && p + k < view.byteLength; k++) {
+                                        const c = view.getUint8(p + k);
+                                        if (c === 0) break;
+                                        s += String.fromCharCode(c);
+                                    }
+                                    return s;
+                                };
+                                const parseExifDate = (str) => {
+                                    const m = (str || '').match(/^(\d{4}):(\d{2}):(\d{2})\s+(\d{2}):(\d{2}):(\d{2})/);
+                                    if (!m) return null;
+                                    return new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]).getTime();
+                                };
+                                const ifd0Offset = tiffStart + getU32(tiffStart + 4);
+                                if (ifd0Offset + 2 > view.byteLength) return null;
+                                const entries = getU16(ifd0Offset);
+                                let exifIfdOffset = 0;
+                                let dateFallback = null;
+                                for (let i = 0; i < entries; i++) {
+                                    const ep = ifd0Offset + 2 + i * 12;
+                                    if (ep + 12 > view.byteLength) break;
+                                    const tag = getU16(ep);
+                                    if (tag === 0x8769) {
+                                        exifIfdOffset = tiffStart + getU32(ep + 8);
+                                    } else if (tag === 0x0132) {
+                                        const valOff = tiffStart + getU32(ep + 8);
+                                        dateFallback = parseExifDate(readStr(valOff, getU32(ep + 4)));
+                                    }
+                                }
+                                if (exifIfdOffset && exifIfdOffset + 2 < view.byteLength) {
+                                    const eCount = getU16(exifIfdOffset);
+                                    for (let i = 0; i < eCount; i++) {
+                                        const ep = exifIfdOffset + 2 + i * 12;
+                                        if (ep + 12 > view.byteLength) break;
+                                        const tag = getU16(ep);
+                                        if (tag === 0x9003 || tag === 0x9004) {
+                                            const valOff = tiffStart + getU32(ep + 8);
+                                            const parsed = parseExifDate(readStr(valOff, getU32(ep + 4)));
+                                            if (parsed) return parsed;
+                                        }
+                                    }
+                                }
+                                return dateFallback;
+                            }
+                            offset += length;
+                        } else if ((marker & 0xFF00) === 0xFF00) {
+                            if (offset + 2 > view.byteLength) break;
+                            offset += view.getUint16(offset, false);
+                        } else {
+                            break;
+                        }
+                    }
+                } catch (_) {}
+                return null;
             }
 
             function saveThreads() {
@@ -1939,11 +2015,14 @@
 
             async function handleImageFiles(files) {
                 if (!files.length) return;
-                // Tri chronologique par heure de prise de vue (lastModified), puis tri naturel par nom en cas d'égalité
-                const sortedFiles = [...files].sort((a, b) => {
-                    const diffTime = (a.lastModified || 0) - (b.lastModified || 0);
-                    if (diffTime !== 0) return diffTime;
-                    return (a.name || '').localeCompare(b.name || '', undefined, { numeric: true, sensitivity: 'base' });
+                // Extraction de la vraie date de prise de vue EXIF (sinon lastModified)
+                const filesWithMeta = await Promise.all([...files].map(async (file) => {
+                    const exifTs = await getExifTakenAt(file);
+                    return { file, takenAt: exifTs || file.lastModified || 0 };
+                }));
+                filesWithMeta.sort((a, b) => {
+                    if (a.takenAt !== b.takenAt) return a.takenAt - b.takenAt;
+                    return (a.file.name || '').localeCompare(b.file.name || '', undefined, { numeric: true, sensitivity: 'base' });
                 });
 
                 const thread = getActiveThread();
@@ -1957,15 +2036,15 @@
                 let skippedDuplicates = 0;
 
                 try {
-                    for (let i = 0; i < sortedFiles.length; i++) {
-                        const file = sortedFiles[i];
-                        setStatus(`Page ${i + 1}/${sortedFiles.length} : préparation...`);
+                    for (let i = 0; i < filesWithMeta.length; i++) {
+                        const { file, takenAt } = filesWithMeta[i];
+                        setStatus(`Page ${i + 1}/${filesWithMeta.length} : préparation...`);
                         const dataUrl = await fileToCleanJpegDataUrl(file);
                         const imgHash = simpleHash(dataUrl);
 
                         if (thread.pearls.some(p => p.imgHash && p.imgHash === imgHash)) {
                             skippedDuplicates++;
-                            setStatus(`Doublon d'image ignoré (${i + 1}/${sortedFiles.length}).`);
+                            setStatus(`Doublon d'image ignoré (${i + 1}/${filesWithMeta.length}).`);
                             continue;
                         }
 
@@ -1976,7 +2055,7 @@
                             text: '',
                             textNorm: '',
                             progress: 0,
-                            takenAt: file.lastModified || 0,
+                            takenAt,
                             fileName: file.name || ''
                         };
                         thread.pearls.push(pearl);
@@ -1990,10 +2069,10 @@
                                 text = await extractTextWithGemini(dataUrl, geminiKey);
                             } catch (err) {
                                 setStatus(`Gemini : ${err.message} — bascule sur Tesseract...`, true);
-                                text = await runOptimizedTesseract(dataUrl, `Tesseract (${i + 1}/${sortedFiles.length})`);
+                                text = await runOptimizedTesseract(dataUrl, `Tesseract (${i + 1}/${filesWithMeta.length})`);
                             }
                         } else {
-                            text = await runOptimizedTesseract(dataUrl, `Tesseract (${i + 1}/${sortedFiles.length})`);
+                            text = await runOptimizedTesseract(dataUrl, `Tesseract (${i + 1}/${filesWithMeta.length})`);
                         }
 
                         const norm = normalizeTextForDupCheck(text);
