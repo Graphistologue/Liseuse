@@ -197,7 +197,7 @@
                 </svg>
                 <div class="flex items-baseline gap-2">
                     <h1 class="text-3xl sm:text-4xl font-black tracking-widest uppercase leading-none">LISEUSE</h1>
-                    <span class="text-xs font-extrabold tracking-normal opacity-75 leading-none">v3.9.29</span>
+                    <span class="text-xs font-extrabold tracking-normal opacity-75 leading-none">v3.9.30</span>
                 </div>
             </div>
             <button id="btnToggleMenu" type="button" aria-label="Ouvrir ou fermer le menu" class="h-full aspect-square flex items-center justify-center border-l-4 border-black text-black hover:bg-[#FFE44D] tap-active cursor-pointer shrink-0">
@@ -267,7 +267,7 @@
                             <div class="pt-2 border-t border-[#2E2E2E] flex flex-col gap-2.5 pb-6">
                                 <button id="btnSampleText" type="button" class="w-full min-h-[48px] px-4 py-2.5 rounded-xl bg-[#1A1A1A] hover:bg-[#2A2A2A] text-[#FFD600] border border-[#FFD600] font-bold text-base cursor-pointer">Recharger le texte d'exemple</button>
                             </div>
-                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.29-piper — Cache 100% par perle</p>
+                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.30-piper — Anti-RECITATION récursif</p>
                         </section>
 
                         <section class="slide-panel px-5 py-5 flex flex-col gap-6 text-lg">
@@ -345,7 +345,7 @@
                                     </div>
                                 </label>
                             </div>
-                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.29-piper — Cache 100% par perle</p>
+                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.30-piper — Anti-RECITATION récursif</p>
                         </section>
 
                         <section class="slide-panel px-5 py-6 flex flex-col gap-4">
@@ -380,7 +380,7 @@
                                 </button>
                             </div>
 
-                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.29-piper — Cache 100% par perle</p>
+                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.30-piper — Anti-RECITATION récursif</p>
                         </section>
 
                     </div>
@@ -2366,6 +2366,69 @@
                 throw finalErr;
             }
 
+            // Découpe verticale d'une image JPEG en dataURL (avec un léger chevauchement)
+            function cropDataUrlVertical(dataUrl, yStartFrac, yEndFrac) {
+                return new Promise((resolve, reject) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        try {
+                            const w = img.naturalWidth || img.width;
+                            const h = img.naturalHeight || img.height;
+                            const y0 = Math.max(0, Math.floor(h * yStartFrac));
+                            const y1 = Math.min(h, Math.ceil(h * yEndFrac));
+                            const ch = Math.max(1, y1 - y0);
+                            const c = document.createElement('canvas');
+                            c.width = w;
+                            c.height = ch;
+                            c.getContext('2d').drawImage(img, 0, y0, w, ch, 0, 0, w, ch);
+                            resolve(c.toDataURL('image/jpeg', 0.92));
+                        } catch (e) {
+                            reject(e);
+                        }
+                    };
+                    img.onerror = () => reject(new Error('crop_fail'));
+                    img.src = dataUrl;
+                });
+            }
+
+            // OCR Gemini avec dichotomie récursive automatique en cas de RECITATION
+            async function extractTextWithGeminiRecursive(dataUrl, geminiKey, label = 'page entière', depth = 0, maxDepth = 3) {
+                try {
+                    const text = await extractTextWithGemini(dataUrl, geminiKey);
+                    if (depth > 0) {
+                        setStatus(`✓ Zone [${label}] transcrite.`);
+                    }
+                    return { text, hadRecitation: false, censoredCount: 0 };
+                } catch (err) {
+                    if (err && err.code === 'RECITATION') {
+                        if (depth >= maxDepth) {
+                            setStatus(`⛔ Zone [${label}] censurée (RECITATION, niveau max ${maxDepth}).`, true);
+                            return {
+                                text: '[Passage non transcrit par Gemini — filtre droits d\'auteur]',
+                                hadRecitation: true,
+                                censoredCount: 1
+                            };
+                        }
+                        setStatus(`✂️ RECITATION sur [${label}] → découpe haut/bas (niveau ${depth + 1}/${maxDepth})...`);
+                        const topUrl = await cropDataUrlVertical(dataUrl, 0, 0.52);
+                        const botUrl = await cropDataUrlVertical(dataUrl, 0.48, 1.0);
+                        await sleep(350);
+                        const topLabel = depth === 0 ? 'haut' : `${label}-H`;
+                        const botLabel = depth === 0 ? 'bas' : `${label}-B`;
+                        const topRes = await extractTextWithGeminiRecursive(topUrl, geminiKey, topLabel, depth + 1, maxDepth);
+                        await sleep(350);
+                        const botRes = await extractTextWithGeminiRecursive(botUrl, geminiKey, botLabel, depth + 1, maxDepth);
+                        const combined = [topRes.text, botRes.text].filter(Boolean).join('\n\n').trim();
+                        return {
+                            text: combined,
+                            hadRecitation: true,
+                            censoredCount: topRes.censoredCount + botRes.censoredCount
+                        };
+                    }
+                    throw err;
+                }
+            }
+
             async function runOcrQueueForThread(thread) {
                 if (!thread || isOcrRunning) return;
                 const geminiKey = geminiApiKeyInput.value.trim();
@@ -2400,9 +2463,11 @@
                         try {
                             let text = '';
                             let lastErr = null;
+                            let ocrMeta = { hadRecitation: false, censoredCount: 0 };
                             for (let attempt = 0; attempt < 2; attempt++) {
                                 try {
-                                    text = await extractTextWithGemini(dataUrl, geminiKey);
+                                    ocrMeta = await extractTextWithGeminiRecursive(dataUrl, geminiKey, `p.${i + 1}`, 0, 3);
+                                    text = ocrMeta.text;
                                     if (text) break;
                                     if (attempt === 0) {
                                         setStatus(`OCR page ${i + 1} : réponse vide, nouvelle tentative...`);
@@ -2426,6 +2491,9 @@
                                 pearl.textNorm = normalizeTextForDupCheck(text);
                                 pearl.status = 'text';
                                 pearl.errorCode = '';
+                                if (ocrMeta.hadRecitation) {
+                                    setStatus(`OCR page ${i + 1} récupérée par découpe (${ocrMeta.censoredCount} zone(s) censurée(s)).`);
+                                }
                                 await deletePendingImage(pearl.imgHash);
                                 converted++;
                             }
