@@ -197,7 +197,7 @@
                 </svg>
                 <div class="flex items-baseline gap-2">
                     <h1 class="text-3xl sm:text-4xl font-black tracking-widest uppercase leading-none">LISEUSE</h1>
-                    <span class="text-xs font-extrabold tracking-normal opacity-75 leading-none">v3.9.24</span>
+                    <span class="text-xs font-extrabold tracking-normal opacity-75 leading-none">v3.9.25</span>
                 </div>
             </div>
             <button id="btnToggleMenu" type="button" aria-label="Ouvrir ou fermer le menu" class="h-full aspect-square flex items-center justify-center border-l-4 border-black text-black hover:bg-[#FFE44D] tap-active cursor-pointer shrink-0">
@@ -344,7 +344,7 @@
                                     </div>
                                 </label>
                             </div>
-                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.24-piper — Import 2 phases &amp; tri EXIF/NOM</p>
+                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.25-piper — NOIMG exclu &amp; retry auto</p>
                         </section>
 
                         <section class="slide-panel px-5 py-6 flex flex-col gap-4">
@@ -379,7 +379,7 @@
                                 </button>
                             </div>
 
-                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.24-piper — Import 2 phases &amp; tri EXIF/NOM</p>
+                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.25-piper — NOIMG exclu &amp; retry auto</p>
                         </section>
 
                     </div>
@@ -631,6 +631,14 @@
                     }
                     return 0;
                 });
+            }
+
+            function isPearlOcrEligible(p) {
+                if (!p) return false;
+                if (p.noDate || p.status === 'image_broken') return false;
+                if (p.errorCode === 'NOIMG') return false;
+                if (p.status !== 'image' && p.status !== 'text_broken') return false;
+                return !!(p.imgHash && !String(p.imgHash).startsWith('err_'));
             }
 
             async function getExifTakenAt(file) {
@@ -1095,7 +1103,7 @@
                     const hasSelection = !!sel;
                     const hasTextPearls = thread.pearls.some(p => p.text && p.text.trim());
                     const brokenImageCount = thread.pearls.filter(p => p.status === 'image_broken' || p.noDate).length;
-                    const pendingOcrCount = thread.pearls.filter(p => (p.status === 'image' || p.status === 'text_broken') && !p.noDate && p.status !== 'image_broken').length;
+                    const pendingOcrCount = thread.pearls.filter(isPearlOcrEligible).length;
                     const missingAudioCount = thread.pearls.filter(p => p.text && p.text.trim() && p.status === 'text').length;
 
                     const pearlsHtml = thread.pearls.length
@@ -2316,7 +2324,7 @@
                     setStatus('Renseignez d’abord votre clé API Gemini dans les paramètres.', true);
                     return;
                 }
-                const eligible = thread.pearls.filter(p => (p.status === 'image' || p.status === 'text_broken') && !p.noDate && p.status !== 'image_broken');
+                const eligible = thread.pearls.filter(isPearlOcrEligible);
                 if (!eligible.length) {
                     setStatus('Aucune image éligible à convertir dans ce fil.');
                     return;
@@ -2341,7 +2349,26 @@
                             continue;
                         }
                         try {
-                            const text = await extractTextWithGemini(dataUrl, geminiKey);
+                            let text = '';
+                            let lastErr = null;
+                            for (let attempt = 0; attempt < 2; attempt++) {
+                                try {
+                                    text = await extractTextWithGemini(dataUrl, geminiKey);
+                                    if (text) break;
+                                    if (attempt === 0) {
+                                        setStatus(`OCR page ${i + 1} : réponse vide, nouvelle tentative...`);
+                                        await sleep(800);
+                                    }
+                                } catch (e) {
+                                    lastErr = e;
+                                    if ((e.code === '503' || e.code === '500') && attempt === 0) {
+                                        setStatus(`OCR page ${i + 1} : ${e.code}, nouvelle tentative...`);
+                                        await sleep(1200);
+                                        continue;
+                                    }
+                                    throw e;
+                                }
+                            }
                             if (!text) {
                                 pearl.status = 'text_broken';
                                 pearl.errorCode = 'VIDE';
@@ -2389,8 +2416,7 @@
 
                 thread.open = true;
                 const pendingItems = [];
-                let addedCount = 0;
-                let brokenCount = 0;
+                let replacedCount = 0;
 
                 // PHASE 1 : métadonnées uniquement (ultra rapide, sans saturation mémoire)
                 for (let i = 0; i < files.length; i++) {
@@ -2400,6 +2426,17 @@
                     const fileSeq = extractFileSequence(fname);
                     const hasMeta = !!(exifTs || fileSeq !== null);
                     const dateSource = exifTs ? 'EXIF' : (fileSeq !== null ? 'NOM' : '');
+
+                    // Remplacer une ancienne perle cassée (NOIMG ou image_broken) portant le même nom
+                    const brokenMatchIdx = thread.pearls.findIndex(p =>
+                        p.fileName === fname &&
+                        !(p.text && p.text.trim()) &&
+                        (p.errorCode === 'NOIMG' || p.status === 'image_broken' || p.noDate)
+                    );
+                    if (brokenMatchIdx >= 0) {
+                        thread.pearls.splice(brokenMatchIdx, 1);
+                        replacedCount++;
+                    }
 
                     const pearl = {
                         id: `p_${Date.now()}_${i}`,
@@ -2418,8 +2455,6 @@
                     };
                     thread.pearls.push(pearl);
                     pendingItems.push({ file, pearl, fname });
-                    if (hasMeta) addedCount++;
-                    else brokenCount++;
                 }
 
                 sortThreadPearls(thread);
@@ -2457,7 +2492,7 @@
                 sortThreadPearls(thread);
                 saveThreads();
                 renderThreads();
-                setStatus(`${decodeOkCount}/${files.length} image(s) prête(s)${decodeErrCount ? `, ${decodeErrCount} illisible(s)` : ''}. Touchez « Lancer l'OCR Gemini ».`);
+                setStatus(`${decodeOkCount}/${files.length} image(s) prête(s)${replacedCount ? ` (${replacedCount} remplacée(s))` : ''}${decodeErrCount ? `, ${decodeErrCount} illisible(s)` : ''}. Touchez « Lancer l'OCR Gemini ».`);
             }
 
             galleryInput.addEventListener('change', async (e) => { await handleImageFiles(Array.from(e.target.files || [])); galleryInput.value = ''; });
