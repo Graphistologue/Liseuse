@@ -171,7 +171,7 @@
                 </svg>
                 <div class="flex items-baseline gap-2">
                     <h1 class="text-3xl sm:text-4xl font-black tracking-widest uppercase leading-none">LISEUSE</h1>
-                    <span class="text-xs font-extrabold tracking-normal opacity-75 leading-none">v3.9.13</span>
+                    <span class="text-xs font-extrabold tracking-normal opacity-75 leading-none">v3.9.14</span>
                 </div>
             </div>
             <button id="btnToggleMenu" type="button" aria-label="Ouvrir ou fermer le menu" class="h-full aspect-square flex items-center justify-center border-l-4 border-black text-black hover:bg-[#FFE44D] tap-active cursor-pointer shrink-0">
@@ -317,7 +317,8 @@
                                         <span class="text-sm text-[#CCCCCC]"><strong class="text-[#FF9F43]">Attention :</strong> voix plus naturelles et chaleureuses, mais limitées à 10 conversions audio par jour avec la clé gratuite.</span>
                                     </div>
                                 </label>
-                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.13-piper — 100% Gemini OCR + Sauvegarde images en attente</p>
+                            </div>
+                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.14-piper — 100% Gemini OCR + Sauvegarde images en attente</p>
                         </section>
 
                         <section class="slide-panel px-5 py-6 flex flex-col gap-4">
@@ -352,7 +353,7 @@
                                 </button>
                             </div>
 
-                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.12-piper — Auto-détection modèle Gemini + Repli createImageBitmap</p>
+                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.14-piper — Correctif syntaxe splash screen + 100% Gemini OCR</p>
                         </section>
 
                     </div>
@@ -2192,6 +2193,8 @@
                                 currentChunkTime = 0;
                                 savePosition();
                             }
+                        }
+                    }
                     if (skippedDuplicates > 0 && addedCount === 0 && pendingCount === 0) {
                         setStatus(`Aucun ajout : ${skippedDuplicates} doublon(s) déjà présent(s).`);
                     } else if (pendingCount > 0 && addedCount === 0) {
