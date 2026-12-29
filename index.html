@@ -197,7 +197,7 @@
                 </svg>
                 <div class="flex items-baseline gap-2">
                     <h1 class="text-3xl sm:text-4xl font-black tracking-widest uppercase leading-none">LISEUSE</h1>
-                    <span class="text-xs font-extrabold tracking-normal opacity-75 leading-none">v3.9.20</span>
+                    <span class="text-xs font-extrabold tracking-normal opacity-75 leading-none">v3.9.23</span>
                 </div>
             </div>
             <button id="btnToggleMenu" type="button" aria-label="Ouvrir ou fermer le menu" class="h-full aspect-square flex items-center justify-center border-l-4 border-black text-black hover:bg-[#FFE44D] tap-active cursor-pointer shrink-0">
@@ -344,7 +344,7 @@
                                     </div>
                                 </label>
                             </div>
-                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.20-piper — Protocole 3 étapes (EXIF / OCR / Audio)</p>
+                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.23-piper — Casque audio animé</p>
                         </section>
 
                         <section class="slide-panel px-5 py-6 flex flex-col gap-4">
@@ -379,7 +379,7 @@
                                 </button>
                             </div>
 
-                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.20-piper — Protocole 3 étapes (EXIF / OCR / Audio)</p>
+                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.23-piper — Casque audio animé</p>
                         </section>
 
                     </div>
@@ -909,17 +909,128 @@
                 }
             }
 
+            async function retryExifForThread(thread) {
+                if (!thread) return;
+                const broken = thread.pearls.filter(p => p.status === 'image_broken' || p.noDate);
+                if (!broken.length) return;
+                let fixed = 0;
+                for (let i = 0; i < broken.length; i++) {
+                    const p = broken[i];
+                    processingPearlIds.add(p.id);
+                    renderThreads();
+
+                    let takenAt = null;
+                    let dateSource = '';
+
+                    if (p.imgHash && !String(p.imgHash).startsWith('err_')) {
+                        const dataUrl = await loadPendingImage(p.imgHash);
+                        if (dataUrl) {
+                            try {
+                                const res = await fetch(dataUrl);
+                                const blob = await res.blob();
+                                const exifTs = await getExifTakenAt(blob);
+                                if (exifTs) {
+                                    takenAt = exifTs;
+                                    dateSource = 'EXIF';
+                                }
+                            } catch (_) {}
+                        }
+                    }
+
+                    if (!takenAt && p.fileName) {
+                        const fromName = parseSortKeyFromFileName(p.fileName);
+                        if (fromName) {
+                            takenAt = fromName;
+                            dateSource = 'NOM';
+                        }
+                    }
+
+                    if (takenAt) {
+                        p.takenAt = takenAt;
+                        p.dateSource = dateSource;
+                        p.noDate = false;
+                        p.status = 'image';
+                        fixed++;
+                        setStatus(`Re-scan ${i + 1}/${broken.length} (${p.fileName || '?'}) : OK [${dateSource}]`);
+                    } else {
+                        setStatus(`Re-scan ${i + 1}/${broken.length} (${p.fileName || '?'}) : aucune date`, true);
+                    }
+
+                    processingPearlIds.delete(p.id);
+                    await sleep(80);
+                }
+                sortThreadPearls(thread);
+                saveThreads();
+                renderThreads();
+                setStatus(`Re-scan EXIF/nom terminé : ${fixed}/${broken.length} récupérée(s).`);
+            }
+
             async function generateAudiosForThread(thread) {
                 if (!thread) return;
                 const textPearls = thread.pearls.filter(p => p.text && p.text.trim() && p.status === 'text');
                 if (!textPearls.length) return;
-                textPearls.forEach(p => processingPearlIds.add(p.id));
-                renderThreads();
-                try {
-                    await launchThreadOrSelection(thread, null, true);
-                } finally {
-                    textPearls.forEach(p => processingPearlIds.delete(p.id));
+
+                if (radioNative.checked) {
+                    textPearls.forEach(p => { p.status = 'audio'; });
+                    saveThreads();
                     renderThreads();
+                    setStatus('Mode Voix du téléphone prêt.');
+                    return;
+                }
+
+                const geminiKey = geminiApiKeyInput.value.trim();
+                const useGemini = useGeminiTtsCheckbox.checked && !!geminiKey;
+
+                try {
+                    if (!useGemini && (!piperModule || !piperSession)) {
+                        await ensurePiperSession((progress) => {
+                            if (!progress?.total) return;
+                            const pct = Math.round((progress.loaded / progress.total) * 100);
+                            setStatus(`Téléchargement Piper : ${pct} %`, false, 'piper_dl');
+                        });
+                    }
+
+                    for (let pIdx = 0; pIdx < textPearls.length; pIdx++) {
+                        const pearl = textPearls[pIdx];
+                        processingPearlIds.add(pearl.id);
+                        renderThreads();
+
+                        const cleanPearlText = pearl.text.trim();
+                        if (useGemini) {
+                            const gHash = `gemtts_${simpleHash(cleanPearlText)}`;
+                            const gSplit = splitTextGeneric(cleanPearlText, GEMINI_TTS_MAX_CHARS);
+                            const saved = await loadChunksFromDB(gHash, gSplit.chunks.length);
+                            for (let i = 0; i < gSplit.chunks.length; i++) {
+                                if (saved[i]) continue;
+                                setStatus(`Audio Gemini page ${pIdx + 1}/${textPearls.length} (${i + 1}/${gSplit.chunks.length})...`);
+                                const blob = await generateAudioWithGeminiTTS(gSplit.chunks[i], geminiKey, 'Kore');
+                                await saveChunkToDB(gHash, i, blob);
+                            }
+                        } else {
+                            const pHash = simpleHash(cleanPearlText);
+                            const pSplit = splitTextGeneric(cleanPearlText, CHUNK_TARGET_LEN);
+                            const saved = await loadChunksFromDB(pHash, pSplit.chunks.length);
+                            for (let i = 0; i < pSplit.chunks.length; i++) {
+                                if (saved[i]) continue;
+                                setStatus(`Audio page ${pIdx + 1}/${textPearls.length} — bloc ${i + 1}/${pSplit.chunks.length}...`, false, 'piper_gen');
+                                const blob = await piperSession.predict(pSplit.chunks[i]);
+                                await saveChunkToDB(pHash, i, blob);
+                                await sleep(60);
+                            }
+                        }
+
+                        pearl.status = 'audio';
+                        processingPearlIds.delete(pearl.id);
+                        saveThreads();
+                        renderThreads();
+                        await sleep(80);
+                    }
+
+                    setStatus(`Audios prêts (${textPearls.length}/${textPearls.length} page(s)).`);
+                } catch (err) {
+                    processingPearlIds.clear();
+                    renderThreads();
+                    setStatus(`Erreur audio : ${err?.message || err}`, true);
                 }
             }
 
@@ -989,6 +1100,7 @@
                     const sel = getSelectedRangeForThread(thread.id);
                     const hasSelection = !!sel;
                     const hasTextPearls = thread.pearls.some(p => p.text && p.text.trim());
+                    const brokenImageCount = thread.pearls.filter(p => p.status === 'image_broken' || p.noDate).length;
                     const pendingOcrCount = thread.pearls.filter(p => (p.status === 'image' || p.status === 'text_broken') && !p.noDate && p.status !== 'image_broken').length;
                     const missingAudioCount = thread.pearls.filter(p => p.text && p.text.trim() && p.status === 'text').length;
 
@@ -1004,7 +1116,8 @@
                             const colorClass = isBroken ? 'text-[#FF4D4D]' : 'text-[#FFD600]';
                             const isSelected = sel && idx >= sel.min && idx <= sel.max;
                             const pct = Math.max(0, Math.min(100, Math.round(p.progress || 0)));
-                            const iconSvg = PEARL_ICONS[effectiveStatus] || PEARL_ICONS.image;
+                            const iconKey = (isProc && effectiveStatus === 'text') ? 'audio' : effectiveStatus;
+                            const iconSvg = PEARL_ICONS[iconKey] || PEARL_ICONS.image;
                             const selRing = isSelected ? 'ring-2 ring-white ring-offset-2 ring-offset-[#111111]' : '';
                             const procClass = isProc ? 'pearl-processing' : '';
 
@@ -1066,6 +1179,13 @@
                         </button>
                     ` : '';
 
+                    const retryExifBtn = brokenImageCount > 0 ? `
+                        <button type="button" data-retry-exif-thread="${thread.id}" class="w-full py-2.5 px-3 rounded-xl bg-[#2A1515] hover:bg-[#3A1E1E] text-[#FF6B6B] border border-[#FF6B6B] font-extrabold text-xs flex items-center justify-center gap-2 tap-active cursor-pointer">
+                            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+                            <span>Relancer EXIF / nom (${brokenImageCount} page${brokenImageCount > 1 ? 's' : ''})</span>
+                        </button>
+                    ` : '';
+
                     const retryOcrBtn = pendingOcrCount > 0 ? `
                         <button type="button" data-retry-ocr-thread="${thread.id}" class="w-full py-2.5 px-3 rounded-xl bg-[#222222] hover:bg-[#2F2F2F] text-[#FFD600] border border-[#FFD600] font-extrabold text-xs flex items-center justify-center gap-2 tap-active cursor-pointer">
                             <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
@@ -1100,6 +1220,7 @@
                             <div class="flex flex-wrap items-start gap-2 pt-1">
                                 ${pearlsHtml}
                             </div>
+                            ${retryExifBtn}
                             ${retryOcrBtn}
                             ${genAudioBtn}
                             <div class="grid grid-cols-2 gap-2.5 pt-1">
@@ -1135,6 +1256,13 @@
                         if (!t) return;
                         const sel = getSelectedRangeForThread(t.id);
                         launchThreadOrSelection(t, sel, false);
+                    });
+                });
+                threadsContainer.querySelectorAll('[data-retry-exif-thread]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const t = threads.find(x => x.id === btn.dataset.retryExifThread);
+                        if (!t) return;
+                        retryExifForThread(t);
                     });
                 });
                 threadsContainer.querySelectorAll('[data-retry-ocr-thread]').forEach(btn => {
@@ -2267,7 +2395,8 @@
 
                 for (let i = 0; i < files.length; i++) {
                     const file = files[i];
-                    setStatus(`Import ${i + 1}/${files.length} : lecture métadonnées...`);
+                    const fname = file.name || `img_${i + 1}`;
+                    setStatus(`Import ${i + 1}/${files.length} : ${fname}...`);
 
                     let takenAt = null;
                     let dateSource = '';
@@ -2292,6 +2421,14 @@
                         dataUrl = await fileToCleanJpegDataUrl(file);
                     } catch (_) {
                         decodeOk = false;
+                    }
+
+                    if (!takenAt) {
+                        setStatus(`Import ${i + 1}/${files.length} (${fname}) : SANS DATE`, true);
+                    } else if (!decodeOk) {
+                        setStatus(`Import ${i + 1}/${files.length} (${fname}) : DECODE ERR (${dateSource})`, true);
+                    } else {
+                        setStatus(`Import ${i + 1}/${files.length} (${fname}) : OK [${dateSource}]`);
                     }
 
                     const noDate = !takenAt || !decodeOk;
@@ -2320,6 +2457,7 @@
                     thread.pearls.push(pearl);
                     if (noDate) brokenCount++;
                     else addedCount++;
+                    await sleep(60);
                 }
 
                 sortThreadPearls(thread);
