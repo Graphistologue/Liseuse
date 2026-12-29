@@ -171,7 +171,7 @@
                 </svg>
                 <div class="flex items-baseline gap-2">
                     <h1 class="text-3xl sm:text-4xl font-black tracking-widest uppercase leading-none">LISEUSE</h1>
-                    <span class="text-xs font-extrabold tracking-normal opacity-75 leading-none">v3.9.14</span>
+                    <span class="text-xs font-extrabold tracking-normal opacity-75 leading-none">v3.9.15</span>
                 </div>
             </div>
             <button id="btnToggleMenu" type="button" aria-label="Ouvrir ou fermer le menu" class="h-full aspect-square flex items-center justify-center border-l-4 border-black text-black hover:bg-[#FFE44D] tap-active cursor-pointer shrink-0">
@@ -318,7 +318,7 @@
                                     </div>
                                 </label>
                             </div>
-                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.14-piper — 100% Gemini OCR + Sauvegarde images en attente</p>
+                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.15-piper — Boutons Lire &amp; Supprimer sélection en bas du fil</p>
                         </section>
 
                         <section class="slide-panel px-5 py-6 flex flex-col gap-4">
@@ -353,7 +353,7 @@
                                 </button>
                             </div>
 
-                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.14-piper — Correctif syntaxe splash screen + 100% Gemini OCR</p>
+                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.15-piper — Correctif bouton Lire + réorganisation des actions du fil</p>
                         </section>
 
                     </div>
@@ -883,6 +883,11 @@
                 });
 
                 await startPreparation(false);
+                if (radioNative.checked) {
+                    speakNativeFrom(0);
+                } else if (audioBlobs[0]) {
+                    playPiperChunk(0, 0, null);
+                }
             }
 
             function renderThreads() {
@@ -904,6 +909,7 @@
 
                     const sel = getSelectedRangeForThread(thread.id);
                     const hasSelection = !!sel;
+                    const hasTextPearls = thread.pearls.some(p => p.text && p.text.trim());
 
                     const pearlsHtml = thread.pearls.length
                         ? thread.pearls.map((p, idx) => {
@@ -935,18 +941,19 @@
                         ? (sel.min === sel.max ? `Lire ${sel.min + 1}` : `Lire ${sel.min + 1}–${sel.max + 1}`)
                         : 'Lire';
 
-                    const deleteSelBtn = (thread.open && hasSelection) ? `
-                        <button type="button" data-delete-sel-thread="${thread.id}" title="Supprimer la sélection" aria-label="Supprimer les pages sélectionnées" class="p-1.5 rounded-lg bg-[#222222] text-[#FFD600] border border-[#FFD600]/60 hover:bg-[#333333] tap-active cursor-pointer">
-                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
+                    const bottomPlayBtn = hasTextPearls ? `
+                        <button type="button" data-play-thread="${thread.id}" class="min-h-[54px] px-3 py-2 rounded-xl bg-[#FFD600] hover:bg-[#FFE44D] text-black font-black text-sm flex items-center justify-center gap-2 tap-active cursor-pointer">
+                            <svg class="w-6 h-6 shrink-0" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                            <span class="leading-tight text-left">${playBtnLabel}</span>
                         </button>
                     ` : '';
 
-                    const smartPlayBtn = `
-                        <button type="button" data-play-thread="${thread.id}" class="px-2.5 py-1 rounded-lg bg-[#FFD600] hover:bg-[#FFE44D] text-black font-black text-xs flex items-center gap-1 tap-active cursor-pointer shrink-0">
-                            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
-                            <span>${playBtnLabel}</span>
+                    const bottomDeleteSelBtn = hasSelection ? `
+                        <button type="button" data-delete-sel-thread="${thread.id}" title="Supprimer la sélection" aria-label="Supprimer les pages sélectionnées" class="min-h-[54px] px-3 py-2 rounded-xl bg-[#222222] hover:bg-[#333333] text-[#FFD600] border border-[#FFD600] font-extrabold text-sm flex items-center justify-center gap-2 tap-active cursor-pointer">
+                            <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
+                            <span class="leading-tight text-left">Supprimer</span>
                         </button>
-                    `;
+                    ` : '';
 
                     const pendingCount = thread.pearls.filter(p => p.status === 'image').length;
                     const retryOcrBtn = pendingCount > 0 ? `
@@ -966,8 +973,6 @@
                                 </div>
                             </button>
                             <div class="flex items-center gap-1 shrink-0">
-                                ${deleteSelBtn}
-                                ${smartPlayBtn}
                                 ${editBtn}
                                 ${deleteBtn}
                                 <button type="button" data-toggle-thread="${thread.id}" class="p-1 cursor-pointer">${chevron}</button>
@@ -980,6 +985,8 @@
                             </div>
                             ${retryOcrBtn}
                             <div class="grid grid-cols-2 gap-2.5 pt-1">
+                                ${bottomPlayBtn}
+                                ${bottomDeleteSelBtn}
                                 <button type="button" data-import-thread="${thread.id}" class="min-h-[54px] px-3 py-2 rounded-xl bg-[#FFD600] hover:bg-[#FFE44D] text-black font-extrabold text-sm flex items-center justify-center gap-2 tap-active cursor-pointer">
                                     <svg class="w-6 h-6 shrink-0" viewBox="0 0 24 24" fill="currentColor"><rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M4 17l4.5-5 3.5 4 3-3.5L20 17"/></svg>
                                     <span class="leading-tight text-left">Importer<br>une perle</span>
