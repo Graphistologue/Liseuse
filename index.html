@@ -197,7 +197,7 @@
                 </svg>
                 <div class="flex items-baseline gap-2">
                     <h1 class="text-3xl sm:text-4xl font-black tracking-widest uppercase leading-none">LISEUSE</h1>
-                    <span class="text-xs font-extrabold tracking-normal opacity-75 leading-none">v3.9.23</span>
+                    <span class="text-xs font-extrabold tracking-normal opacity-75 leading-none">v3.9.24</span>
                 </div>
             </div>
             <button id="btnToggleMenu" type="button" aria-label="Ouvrir ou fermer le menu" class="h-full aspect-square flex items-center justify-center border-l-4 border-black text-black hover:bg-[#FFE44D] tap-active cursor-pointer shrink-0">
@@ -344,7 +344,7 @@
                                     </div>
                                 </label>
                             </div>
-                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.23-piper — Casque audio animé</p>
+                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.24-piper — Import 2 phases &amp; tri EXIF/NOM</p>
                         </section>
 
                         <section class="slide-panel px-5 py-6 flex flex-col gap-4">
@@ -379,7 +379,7 @@
                                 </button>
                             </div>
 
-                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.23-piper — Casque audio animé</p>
+                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.24-piper — Import 2 phases &amp; tri EXIF/NOM</p>
                         </section>
 
                     </div>
@@ -591,25 +591,19 @@
                 return `${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
             }
 
-            function parseSortKeyFromFileName(name) {
+            function extractFileSequence(name) {
                 if (!name) return null;
                 const base = name.replace(/\.[^/.]+$/, '');
-                const digits = base.match(/(\d{10,14})/);
-                if (digits) {
-                    const s = digits[1];
-                    if (s.length === 14) {
-                        const dt = new Date(+s.slice(0,4), +s.slice(4,6)-1, +s.slice(6,8), +s.slice(8,10), +s.slice(10,12), +s.slice(12,14));
-                        if (!isNaN(dt.getTime())) return dt.getTime();
-                    }
-                    const num = parseInt(s, 10);
-                    if (!isNaN(num) && num > 0) return num;
-                }
-                const anyNum = base.match(/(\d+)/);
-                if (anyNum) {
-                    const n = parseInt(anyNum[1], 10);
-                    if (!isNaN(n)) return n;
-                }
-                return null;
+                const m = base.match(/(\d+)$/) || base.match(/(\d{4,})/) || base.match(/(\d+)/);
+                if (!m) return null;
+                const n = parseInt(m[1], 10);
+                return isNaN(n) ? null : n;
+            }
+
+            function formatShortSeq(seq) {
+                if (typeof seq !== 'number' || isNaN(seq)) return '?.?';
+                const s = String(seq);
+                return s.length > 4 ? `#${s.slice(-4)}` : `#${s}`;
             }
 
             function sortThreadPearls(thread) {
@@ -618,9 +612,20 @@
                     const aBroken = a.status === 'image_broken' || a.noDate === true;
                     const bBroken = b.status === 'image_broken' || b.noDate === true;
                     if (aBroken !== bBroken) return aBroken ? 1 : -1;
-                    const ta = typeof a.takenAt === 'number' ? a.takenAt : 0;
-                    const tb = typeof b.takenAt === 'number' ? b.takenAt : 0;
-                    if (ta !== tb) return ta - tb;
+
+                    const seqA = typeof a.fileSeq === 'number' ? a.fileSeq : extractFileSequence(a.fileName);
+                    const seqB = typeof b.fileSeq === 'number' ? b.fileSeq : extractFileSequence(b.fileName);
+                    if (seqA !== null && seqB !== null) {
+                        if (Math.abs(seqA - seqB) < 100000 && seqA !== seqB) {
+                            return seqA - seqB;
+                        }
+                    }
+
+                    const ta = typeof a.exifTs === 'number' ? a.exifTs : (a.dateSource === 'EXIF' && typeof a.takenAt === 'number' ? a.takenAt : 0);
+                    const tb = typeof b.exifTs === 'number' ? b.exifTs : (b.dateSource === 'EXIF' && typeof b.takenAt === 'number' ? b.takenAt : 0);
+                    if (ta && tb && ta !== tb) return ta - tb;
+
+                    if (seqA !== null && seqB !== null && seqA !== seqB) return seqA - seqB;
                     if (a.fileName || b.fileName) {
                         return (a.fileName || '').localeCompare(b.fileName || '', undefined, { numeric: true, sensitivity: 'base' });
                     }
@@ -919,39 +924,28 @@
                     processingPearlIds.add(p.id);
                     renderThreads();
 
-                    let takenAt = null;
-                    let dateSource = '';
-
+                    let exifTs = null;
                     if (p.imgHash && !String(p.imgHash).startsWith('err_')) {
                         const dataUrl = await loadPendingImage(p.imgHash);
                         if (dataUrl) {
                             try {
                                 const res = await fetch(dataUrl);
                                 const blob = await res.blob();
-                                const exifTs = await getExifTakenAt(blob);
-                                if (exifTs) {
-                                    takenAt = exifTs;
-                                    dateSource = 'EXIF';
-                                }
+                                exifTs = await getExifTakenAt(blob);
                             } catch (_) {}
                         }
                     }
 
-                    if (!takenAt && p.fileName) {
-                        const fromName = parseSortKeyFromFileName(p.fileName);
-                        if (fromName) {
-                            takenAt = fromName;
-                            dateSource = 'NOM';
-                        }
-                    }
-
-                    if (takenAt) {
-                        p.takenAt = takenAt;
-                        p.dateSource = dateSource;
+                    const fileSeq = extractFileSequence(p.fileName);
+                    if (exifTs || fileSeq !== null) {
+                        p.exifTs = exifTs || null;
+                        p.fileSeq = fileSeq;
+                        p.takenAt = exifTs || 0;
+                        p.dateSource = exifTs ? 'EXIF' : 'NOM';
                         p.noDate = false;
                         p.status = 'image';
                         fixed++;
-                        setStatus(`Re-scan ${i + 1}/${broken.length} (${p.fileName || '?'}) : OK [${dateSource}]`);
+                        setStatus(`Re-scan ${i + 1}/${broken.length} (${p.fileName || '?'}) : OK [${p.dateSource}]`);
                     } else {
                         setStatus(`Re-scan ${i + 1}/${broken.length} (${p.fileName || '?'}) : aucune date`, true);
                     }
@@ -1132,9 +1126,13 @@
                             } else if (effectiveStatus === 'image_broken') {
                                 metaLine2 = '?.?';
                                 metaLine3 = '?.?';
+                            } else if (p.dateSource === 'EXIF' || p.exifTs) {
+                                metaLine2 = 'EXIF';
+                                metaLine3 = formatShortDate(p.exifTs || p.takenAt);
                             } else {
-                                metaLine2 = p.dateSource === 'EXIF' ? 'EXIF' : (p.dateSource === 'NOM' ? 'NOM' : '?.?');
-                                metaLine3 = p.takenAt ? formatShortDate(p.takenAt) : '?.?';
+                                metaLine2 = 'NOM';
+                                const seqVal = typeof p.fileSeq === 'number' ? p.fileSeq : extractFileSequence(p.fileName);
+                                metaLine3 = seqVal !== null ? formatShortSeq(seqVal) : '?.?';
                             }
 
                             return `<div class="flex flex-col items-center gap-0.5 w-[58px]">
@@ -2390,80 +2388,76 @@
                 if (!thread) { setStatus('Créez d’abord un fil de lecture.', true); return; }
 
                 thread.open = true;
+                const pendingItems = [];
                 let addedCount = 0;
                 let brokenCount = 0;
 
+                // PHASE 1 : métadonnées uniquement (ultra rapide, sans saturation mémoire)
                 for (let i = 0; i < files.length; i++) {
                     const file = files[i];
                     const fname = file.name || `img_${i + 1}`;
-                    setStatus(`Import ${i + 1}/${files.length} : ${fname}...`);
-
-                    let takenAt = null;
-                    let dateSource = '';
                     const exifTs = await getExifTakenAt(file);
-                    if (exifTs) {
-                        takenAt = exifTs;
-                        dateSource = 'EXIF';
-                    } else {
-                        const fromName = parseSortKeyFromFileName(file.name);
-                        if (fromName) {
-                            takenAt = fromName;
-                            dateSource = 'NOM';
-                        } else if (file.lastModified) {
-                            takenAt = file.lastModified;
-                            dateSource = 'NOM';
-                        }
-                    }
-
-                    let dataUrl = null;
-                    let decodeOk = true;
-                    try {
-                        dataUrl = await fileToCleanJpegDataUrl(file);
-                    } catch (_) {
-                        decodeOk = false;
-                    }
-
-                    if (!takenAt) {
-                        setStatus(`Import ${i + 1}/${files.length} (${fname}) : SANS DATE`, true);
-                    } else if (!decodeOk) {
-                        setStatus(`Import ${i + 1}/${files.length} (${fname}) : DECODE ERR (${dateSource})`, true);
-                    } else {
-                        setStatus(`Import ${i + 1}/${files.length} (${fname}) : OK [${dateSource}]`);
-                    }
-
-                    const noDate = !takenAt || !decodeOk;
-                    const imgHash = dataUrl ? simpleHash(dataUrl) : `err_${Date.now()}_${i}`;
-
-                    if (dataUrl && thread.pearls.some(p => p.imgHash && p.imgHash === imgHash)) {
-                        setStatus(`Doublon d'image ignoré (${i + 1}/${files.length}).`);
-                        continue;
-                    }
-
-                    if (dataUrl) await savePendingImage(imgHash, dataUrl);
+                    const fileSeq = extractFileSequence(fname);
+                    const hasMeta = !!(exifTs || fileSeq !== null);
+                    const dateSource = exifTs ? 'EXIF' : (fileSeq !== null ? 'NOM' : '');
 
                     const pearl = {
                         id: `p_${Date.now()}_${i}`,
-                        status: noDate ? 'image_broken' : 'image',
-                        noDate,
-                        dateSource: noDate ? '' : dateSource,
-                        imgHash,
+                        status: hasMeta ? 'image' : 'image_broken',
+                        noDate: !hasMeta,
+                        dateSource,
+                        exifTs: exifTs || null,
+                        fileSeq: fileSeq !== null ? fileSeq : null,
+                        takenAt: exifTs || 0,
+                        imgHash: '',
                         text: '',
                         textNorm: '',
                         errorCode: '',
                         progress: 0,
-                        takenAt: noDate ? 0 : takenAt,
-                        fileName: file.name || ''
+                        fileName: fname
                     };
                     thread.pearls.push(pearl);
-                    if (noDate) brokenCount++;
-                    else addedCount++;
-                    await sleep(60);
+                    pendingItems.push({ file, pearl, fname });
+                    if (hasMeta) addedCount++;
+                    else brokenCount++;
                 }
 
                 sortThreadPearls(thread);
                 saveThreads();
                 renderThreads();
-                setStatus(`${addedCount} perle(s) ajoutée(s)${brokenCount ? `, ${brokenCount} non datée(s)/illisible(s)` : ''}. Touchez « Lancer l'OCR Gemini ».`);
+
+                // PHASE 2 : préparation canvas & stockage IndexedDB une par une
+                let decodeOkCount = 0;
+                let decodeErrCount = 0;
+                for (let i = 0; i < pendingItems.length; i++) {
+                    const { file, pearl, fname } = pendingItems[i];
+                    setStatus(`Image ${i + 1}/${pendingItems.length} : préparation (${fname})...`);
+                    try {
+                        const dataUrl = await fileToCleanJpegDataUrl(file);
+                        const imgHash = simpleHash(dataUrl);
+                        if (thread.pearls.some(p => p.id !== pearl.id && p.imgHash && p.imgHash === imgHash)) {
+                            const idx = thread.pearls.indexOf(pearl);
+                            if (idx >= 0) thread.pearls.splice(idx, 1);
+                            setStatus(`Doublon d'image ignoré (${fname}).`);
+                            continue;
+                        }
+                        await savePendingImage(imgHash, dataUrl);
+                        pearl.imgHash = imgHash;
+                        decodeOkCount++;
+                    } catch (_) {
+                        pearl.status = 'image_broken';
+                        pearl.noDate = true;
+                        pearl.imgHash = `err_${Date.now()}_${i}`;
+                        decodeErrCount++;
+                        setStatus(`Image ${i + 1}/${pendingItems.length} (${fname}) : erreur de décodage`, true);
+                    }
+                    await sleep(80);
+                }
+
+                sortThreadPearls(thread);
+                saveThreads();
+                renderThreads();
+                setStatus(`${decodeOkCount}/${files.length} image(s) prête(s)${decodeErrCount ? `, ${decodeErrCount} illisible(s)` : ''}. Touchez « Lancer l'OCR Gemini ».`);
             }
 
             galleryInput.addEventListener('change', async (e) => { await handleImageFiles(Array.from(e.target.files || [])); galleryInput.value = ''; });
