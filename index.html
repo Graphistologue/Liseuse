@@ -951,6 +951,13 @@
                         </button>
                     ` : '';
 
+                    const bottomDeleteSelBtn = hasSelection ? `
+                        <button type="button" data-delete-sel-thread="${thread.id}" class="col-span-2 w-full min-h-[48px] px-3 py-2 rounded-xl bg-[#1A1A1A] hover:bg-[#2A2A2A] text-[#FFD600] border border-[#FFD600] font-extrabold text-sm flex items-center justify-center gap-2 tap-active cursor-pointer">
+                            <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
+                            <span>Supprimer les perles sélectionnées</span>
+                        </button>
+                    ` : '';
+
                     const retryOcrBtn = pendingOcrCount > 0 ? `
                         <button type="button" data-retry-ocr-thread="${thread.id}" class="w-full py-2.5 px-3 rounded-xl bg-[#222222] hover:bg-[#2F2F2F] text-[#FFD600] border border-[#FFD600] font-extrabold text-xs flex items-center justify-center gap-2 tap-active cursor-pointer">
                             <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
