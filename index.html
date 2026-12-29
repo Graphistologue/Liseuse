@@ -172,7 +172,7 @@
                 </svg>
                 <div class="flex items-baseline gap-2">
                     <h1 class="text-3xl sm:text-4xl font-black tracking-widest uppercase leading-none">LISEUSE</h1>
-                    <span class="text-xs font-extrabold tracking-normal opacity-75 leading-none">v3.9.11</span>
+                    <span class="text-xs font-extrabold tracking-normal opacity-75 leading-none">v3.9.12</span>
                 </div>
             </div>
             <button id="btnToggleMenu" type="button" aria-label="Ouvrir ou fermer le menu" class="h-full aspect-square flex items-center justify-center border-l-4 border-black text-black hover:bg-[#FFE44D] tap-active cursor-pointer shrink-0">
@@ -353,7 +353,7 @@
                                 </button>
                             </div>
 
-                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.11-piper — Fix modèle Gemini OCR &amp; images non décodables</p>
+                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.12-piper — Auto-détection modèle Gemini + Repli createImageBitmap</p>
                         </section>
 
                     </div>
@@ -1863,22 +1863,49 @@
             radioPiper.addEventListener('change', () => { updateVoiceSelectionColors(); if (radioPiper.checked) startPreparation(false); });
             radioNative.addEventListener('change', () => { updateVoiceSelectionColors(); if (radioNative.checked) { stopPlayback(false); setButtonProgress(100, true); setStatus('Mode Voix du téléphone activé.'); } });
 
-            function fileToCleanJpegDataUrl(file) {
-                return new Promise((resolve, reject) => {
-                    const objUrl = URL.createObjectURL(file);
-                    const img = new Image();
-                    img.onload = () => {
-                        const maxDim = 2000;
-                        let w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
-                        if (w > maxDim || h > maxDim) { const r = Math.min(maxDim / w, maxDim / h); w = Math.round(w * r); h = Math.round(h * r); }
-                        const c = document.createElement('canvas'); c.width = w; c.height = h;
-                        c.getContext('2d').drawImage(img, 0, 0, w, h);
-                        URL.revokeObjectURL(objUrl);
-                        resolve(c.toDataURL('image/jpeg', 0.92));
-                    };
-                    img.onerror = () => { URL.revokeObjectURL(objUrl); reject(new Error('Impossible de décoder cette image.')); };
-                    img.src = objUrl;
-                });
+            async function fileToCleanJpegDataUrl(file) {
+                const maxDim = 2000;
+                const drawToDataUrl = (source, w, h) => {
+                    if (w > maxDim || h > maxDim) {
+                        const r = Math.min(maxDim / w, maxDim / h);
+                        w = Math.round(w * r);
+                        h = Math.round(h * r);
+                    }
+                    const c = document.createElement('canvas');
+                    c.width = w;
+                    c.height = h;
+                    c.getContext('2d').drawImage(source, 0, 0, w, h);
+                    return c.toDataURL('image/jpeg', 0.92);
+                };
+
+                try {
+                    return await new Promise((resolve, reject) => {
+                        const objUrl = URL.createObjectURL(file);
+                        const img = new Image();
+                        img.onload = () => {
+                            try {
+                                const res = drawToDataUrl(img, img.naturalWidth || img.width, img.naturalHeight || img.height);
+                                URL.revokeObjectURL(objUrl);
+                                resolve(res);
+                            } catch (e) {
+                                URL.revokeObjectURL(objUrl);
+                                reject(e);
+                            }
+                        };
+                        img.onerror = () => { URL.revokeObjectURL(objUrl); reject(new Error('img_decode_fail')); };
+                        img.src = objUrl;
+                    });
+                } catch (_) {
+                    if (typeof createImageBitmap === 'function') {
+                        try {
+                            const bmp = await createImageBitmap(file);
+                            const res = drawToDataUrl(bmp, bmp.width, bmp.height);
+                            bmp.close?.();
+                            return res;
+                        } catch (_) {}
+                    }
+                    throw new Error('Impossible de décoder cette image.');
+                }
             }
 
             let tesseractWorker = null, tesseractProgressCb = null;
@@ -1938,27 +1965,67 @@
                 try { const res = await worker.recognize(processedUrl); return cleanTesseractText(res?.data?.text || ''); }
                 finally { tesseractProgressCb = null; }
             }
+
+            let cachedGeminiModel = null;
+            async function discoverGeminiModel(geminiKey) {
+                if (cachedGeminiModel) return cachedGeminiModel;
+                try {
+                    const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(geminiKey)}`);
+                    if (!resp.ok) return null;
+                    const data = await resp.json();
+                    const list = (data.models || []).filter(m =>
+                        Array.isArray(m.supportedGenerationMethods) &&
+                        m.supportedGenerationMethods.includes('generateContent') &&
+                        m.name && m.name.includes('gemini') &&
+                        !m.name.includes('tts') && !m.name.includes('embedding') && !m.name.includes('imagen')
+                    );
+                    const preferred = list.find(m => m.name.includes('flash')) || list[0];
+                    if (preferred) {
+                        cachedGeminiModel = preferred.name.replace(/^models\//, '');
+                        return cachedGeminiModel;
+                    }
+                } catch (_) {}
+                return null;
+            }
+
             async function extractTextWithGemini(dataUrl, geminiKey) {
                 const base64Data = dataUrl.split(',')[1];
-                const models = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.0-flash'];
+                const candidateModels = [];
+                if (cachedGeminiModel) candidateModels.push(cachedGeminiModel);
+                candidateModels.push('gemini-2.5-flash', 'gemini-1.5-flash-latest', 'gemini-2.0-flash');
+
+                const tried = new Set();
                 let lastError = 'Indisponible';
-                for (const model of models) {
-                    try {
-                        const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(geminiKey)}`, {
-                            method: 'POST', headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ contents: [{ parts: [{ text: 'Extrais uniquement le texte de cette page en français. Recolle les mots coupés, ignore le numéro de page et ne rajoute aucun commentaire.' }, { inline_data: { mime_type: 'image/jpeg', data: base64Data } }] }] })
-                        });
-                        if (resp.ok) { const d = await resp.json(); return (d?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim(); }
-                        if (resp.status === 429) throw new Error('Quota Gemini épuisé (429)');
-                        if (resp.status === 400 || resp.status === 403) throw new Error(`Clé Gemini refusée (${resp.status})`);
-                        lastError = `Gemini indisponible (${resp.status})`;
-                        if (resp.status === 404 || resp.status === 503) continue;
-                        throw new Error(lastError);
-                    } catch (err) {
-                        if (err.message.includes('429') || err.message.includes('400') || err.message.includes('403')) throw err;
-                        lastError = err.message || lastError;
+
+                const tryModel = async (model) => {
+                    if (!model || tried.has(model)) return null;
+                    tried.add(model);
+                    const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(geminiKey)}`, {
+                        method: 'POST', headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ contents: [{ parts: [{ text: 'Extrais uniquement le texte de cette page en français. Recolle les mots coupés, ignore le numéro de page et ne rajoute aucun commentaire.' }, { inline_data: { mime_type: 'image/jpeg', data: base64Data } }] }] })
+                    });
+                    if (resp.ok) {
+                        cachedGeminiModel = model;
+                        const d = await resp.json();
+                        return (d?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
                     }
+                    if (resp.status === 429) throw new Error('Quota Gemini épuisé (429)');
+                    if (resp.status === 400 || resp.status === 403) throw new Error(`Clé Gemini refusée (${resp.status})`);
+                    lastError = `Gemini indisponible (${resp.status})`;
+                    return null;
+                };
+
+                for (const m of candidateModels) {
+                    const out = await tryModel(m);
+                    if (out !== null) return out;
                 }
+
+                const discovered = await discoverGeminiModel(geminiKey);
+                if (discovered) {
+                    const out = await tryModel(discovered);
+                    if (out !== null) return out;
+                }
+
                 throw new Error(lastError);
             }
 
@@ -2140,4 +2207,4 @@
         }
     </script>
 </body>
-</html>
+</html>p
