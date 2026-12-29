@@ -171,7 +171,7 @@
 
     <!-- ÉCRAN PRINCIPAL UNIQUE (EN-TÊTE PARTAGÉ) -->
     <div class="w-full h-full max-w-xl mx-auto flex flex-col border-x-0 sm:border-x-4 border-white/20">
-        <!-- EN-TÊTE JAUNE UNIQUE : LOGO + LISEUSE + v3.9.6 à gauche, BOUTON ☰/× à droite -->
+        <!-- EN-TÊTE JAUNE UNIQUE : LOGO + LISEUSE + v3.9.7 à gauche, BOUTON ☰/× à droite -->
         <header class="h-[11%] min-h-[68px] flex items-center justify-between border-b-4 border-black bg-[#FFD600] text-black shrink-0 relative z-[60]">
             <div class="flex items-center justify-start gap-2.5 pl-3 select-none">
                 <svg class="w-14 h-14 sm:w-16 sm:h-16 shrink-0" viewBox="170 280 960 760" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
@@ -182,7 +182,7 @@
                 </svg>
                 <div class="flex items-baseline gap-2">
                     <h1 class="text-3xl sm:text-4xl font-black tracking-widest uppercase leading-none">LISEUSE</h1>
-                    <span class="text-xs font-extrabold tracking-normal opacity-75 leading-none">v3.9.6</span>
+                    <span class="text-xs font-extrabold tracking-normal opacity-75 leading-none">v3.9.7</span>
                 </div>
             </div>
             <button id="btnToggleMenu" type="button" aria-label="Ouvrir ou fermer le menu" class="h-full aspect-square flex items-center justify-center border-l-4 border-black text-black hover:bg-[#FFE44D] tap-active cursor-pointer shrink-0">
@@ -325,7 +325,7 @@
                                     Clé API GEMINI
                                     <svg class="w-5 h-5 text-[#FFD600]" viewBox="0 0 24 24" fill="currentColor"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>
                                 </h3>
-                                <input type="password" id="geminiApiKey" placeholder="Clé API Google Gemini (AIza...)" autocomplete="off" class="w-full p-3 rounded-xl bg-black text-white border-2 border-[#666666] text-base focus:border-[#FFD600]">
+                                <input type="password" id="geminiApiKey" placeholder="Clé API Google Gemini (AIza...)" autocomplete="new-password" data-form-type="other" class="w-full p-3 rounded-xl bg-black text-white border-2 border-[#666666] text-base focus:border-[#FFD600]">
 
                                 <label class="flex items-start gap-3 p-3.5 rounded-2xl bg-[#111111] border border-[#444444] cursor-pointer">
                                     <input type="checkbox" id="useGeminiApi" class="w-6 h-6 mt-1 shrink-0 accent-[#FFD600] cursor-pointer">
@@ -378,12 +378,12 @@
                                     Recherche les anciens fichiers audio (<code class="text-[#FFD600]">IndexedDB</code>) et résidus de texte qui ne correspondent plus à aucun fil de lecture actuel.
                                 </p>
                                 <div id="orphanReport" class="hidden max-h-40 overflow-y-auto text-xs font-mono space-y-1 text-[#CCCCCC] bg-black/70 rounded-xl p-3 border border-[#2A2A2A]"></div>
-                                <button id="btnDeleteOrphans" type="button" class="hidden w-full py-2.5 rounded-xl bg-[#FF6B6B] hover:bg-[#FF8585] text-black font-black text-sm cursor-pointer tap-active">
+                                <button id="btnDeleteOrphans" type="button" class="hidden w-full py-2.5 rounded-xl bg-[#FFD600] hover:bg-[#FFE44D] text-black font-black text-sm cursor-pointer tap-active">
                                     Supprimer les données orphelines
                                 </button>
                             </div>
 
-                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.6-piper — Lecture continue, priorité OCR/Piper &amp; titre/auteur séparés</p>
+                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.7-piper — Édition fils, corbeilles jaunes &amp; respiration audio</p>
                         </section>
 
                     </div>
@@ -392,12 +392,12 @@
         </div>
     </div>
 
-    <!-- MINI MODALE : CRÉER UN FIL DE LECTURE -->
+    <!-- MINI MODALE : CRÉER OU MODIFIER UN FIL DE LECTURE -->
     <div id="createThreadModal" class="hidden fixed inset-0 z-[70] bg-black/85 flex items-center justify-center p-5">
         <div class="w-full max-w-sm rounded-2xl bg-[#111111] border-2 border-[#FFD600] p-5 flex flex-col gap-4">
-            <h3 class="text-xl font-black text-[#FFD600]">Nouveau fil de lecture</h3>
-            <input id="newThreadName" type="text" placeholder="Ex : Magazine du dimanche" class="w-full p-3 rounded-xl bg-black text-white border-2 border-[#555555] focus:border-[#FFD600] text-base">
-            <input id="newThreadDesc" type="text" placeholder="Auteur ou courte description (optionnel)" class="w-full p-3 rounded-xl bg-black text-white border-2 border-[#555555] focus:border-[#FFD600] text-sm">
+            <h3 id="threadModalTitle" class="text-xl font-black text-[#FFD600]">Nouveau fil de lecture</h3>
+            <input id="newThreadName" type="text" placeholder="Titre (ex : Article du Figaro, Le Petit Prince...)" autocomplete="off" data-form-type="other" class="w-full p-3 rounded-xl bg-black text-white border-2 border-[#555555] focus:border-[#FFD600] text-base">
+            <input id="newThreadDesc" type="text" placeholder="Auteur (optionnel)" autocomplete="off" data-form-type="other" class="w-full p-3 rounded-xl bg-black text-white border-2 border-[#555555] focus:border-[#FFD600] text-sm">
             <div class="flex gap-3 justify-end pt-1">
                 <button id="btnCancelCreateThread" type="button" class="px-4 py-2 rounded-xl bg-[#1A1A1A] border border-[#666666] text-white font-bold cursor-pointer">Annuler</button>
                 <button id="btnConfirmCreateThread" type="button" class="px-5 py-2 rounded-xl bg-[#FFD600] text-black font-black cursor-pointer">Créer</button>
@@ -407,24 +407,24 @@
 
     <!-- MINI MODALE : SUPPRIMER UN FIL -->
     <div id="deleteThreadModal" class="hidden fixed inset-0 z-[70] bg-black/85 flex items-center justify-center p-5">
-        <div class="w-full max-w-sm rounded-2xl bg-[#111111] border-2 border-[#FF6B6B] p-5 flex flex-col gap-4">
-            <h3 class="text-xl font-black text-[#FF6B6B]">Supprimer ce fil ?</h3>
+        <div class="w-full max-w-sm rounded-2xl bg-[#111111] border-2 border-[#FFD600] p-5 flex flex-col gap-4">
+            <h3 class="text-xl font-black text-[#FFD600]">Supprimer ce fil ?</h3>
             <p id="deleteThreadMsg" class="text-sm text-[#DDDDDD]">Les perles et les audios en cache de ce fil seront supprimés.</p>
             <div class="flex gap-3 justify-end pt-1">
                 <button id="btnCancelDeleteThread" type="button" class="px-4 py-2 rounded-xl bg-[#1A1A1A] border border-[#666666] text-white font-bold cursor-pointer">Annuler</button>
-                <button id="btnConfirmDeleteThread" type="button" class="px-5 py-2 rounded-xl bg-[#FF6B6B] text-black font-black cursor-pointer">Supprimer</button>
+                <button id="btnConfirmDeleteThread" type="button" class="px-5 py-2 rounded-xl bg-[#FFD600] text-black font-black cursor-pointer">Supprimer</button>
             </div>
         </div>
     </div>
 
     <!-- MINI MODALE : SUPPRIMER LA SÉLECTION DE PAGES -->
     <div id="deleteSelectionModal" class="hidden fixed inset-0 z-[70] bg-black/85 flex items-center justify-center p-5">
-        <div class="w-full max-w-sm rounded-2xl bg-[#111111] border-2 border-[#FF6B6B] p-5 flex flex-col gap-4">
-            <h3 class="text-xl font-black text-[#FF6B6B]">Supprimer la sélection ?</h3>
+        <div class="w-full max-w-sm rounded-2xl bg-[#111111] border-2 border-[#FFD600] p-5 flex flex-col gap-4">
+            <h3 class="text-xl font-black text-[#FFD600]">Supprimer la sélection ?</h3>
             <p id="deleteSelectionMsg" class="text-sm text-[#DDDDDD]">Les pages sélectionnées seront retirées. Le fil sera conservé.</p>
             <div class="flex gap-3 justify-end pt-1">
                 <button id="btnCancelDeleteSelection" type="button" class="px-4 py-2 rounded-xl bg-[#1A1A1A] border border-[#666666] text-white font-bold cursor-pointer">Annuler</button>
-                <button id="btnConfirmDeleteSelection" type="button" class="px-5 py-2 rounded-xl bg-[#FF6B6B] text-black font-black cursor-pointer">Supprimer</button>
+                <button id="btnConfirmDeleteSelection" type="button" class="px-5 py-2 rounded-xl bg-[#FFD600] text-black font-black cursor-pointer">Supprimer</button>
             </div>
         </div>
     </div>
@@ -461,6 +461,7 @@
             const threadsContainer = document.getElementById('threadsContainer');
             const btnCreateThread = document.getElementById('btnCreateThread');
             const createThreadModal = document.getElementById('createThreadModal');
+            const threadModalTitle = document.getElementById('threadModalTitle');
             const newThreadName = document.getElementById('newThreadName');
             const newThreadDesc = document.getElementById('newThreadDesc');
             const btnCancelCreateThread = document.getElementById('btnCancelCreateThread');
@@ -560,38 +561,26 @@
                 }
             }, { passive: true });
 
-            // --- Gestion des Fils de lecture & Perles audio ---
+            // --- Gestion des Fils de lecture & Perles audio (sans fil par défaut) ---
             const PEARL_ICONS = {
                 image: `<svg class="w-6 h-6" viewBox="0 0 24 24" fill="currentColor"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm-1 7V3.5L18.5 9H13zm-5 9l2.5-3 1.8 2.2L15 14l3 4H8z"/></svg>`,
                 text:  `<svg class="w-6 h-6" viewBox="0 0 24 24" fill="currentColor"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm-1 7V3.5L18.5 9H13zM8 13h8v1.8H8V13zm0 3.5h8v1.8H8v-1.8z"/></svg>`,
                 audio: `<svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M2.8 14v-3.2a9.2 9.2 0 0 1 18.4 0V14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M13.2 7.2H9a1.4 1.4 0 0 0-1.4 1.4v9.8A1.4 1.4 0 0 0 9 19.8h6a1.4 1.4 0 0 0 1.4-1.4v-8L13.2 7.2zm-.4 3.8V8.1l2.8 2.9h-2.8zm-3.6 2.8h5.6v1.2H9.2v-1.2zm0 2.6h5.6v1.2H9.2v-1.2z" fill="currentColor"/><rect x="3.2" y="10.8" width="2.8" height="6.4" rx="1.2" fill="currentColor"/><rect x="18" y="10.8" width="2.8" height="6.4" rx="1.2" fill="currentColor"/></svg>`
             };
 
-            function defaultThreads() {
-                return [
-                    {
-                        id: 'default',
-                        name: 'Fil de lecture par défaut',
-                        desc: "C'est ici que sont collectionnées par défaut les perles audios.",
-                        open: true,
-                        isDefault: true,
-                        pearls: [
-                            { id: 'p_sample', status: 'text', label: 'Exemple', text: SAMPLE_TEXT, progress: 0 }
-                        ]
-                    }
-                ];
-            }
-
             let threads = [];
             try {
                 const raw = localStorage.getItem('liseuse_threads_v1');
-                threads = raw ? JSON.parse(raw) : defaultThreads();
-                if (!Array.isArray(threads) || !threads.length) threads = defaultThreads();
+                threads = raw ? JSON.parse(raw) : [];
+                if (!Array.isArray(threads)) threads = [];
+                // Migration douce : retire le drapeau isDefault des anciens fils pour permettre leur suppression
+                threads.forEach(t => { if (t.isDefault) delete t.isDefault; });
             } catch (_) {
-                threads = defaultThreads();
+                threads = [];
             }
 
-            let activeThreadId = localStorage.getItem('liseuse_active_thread') || threads[0].id;
+            let activeThreadId = localStorage.getItem('liseuse_active_thread') || (threads[0]?.id || null);
+            let editingThreadId = null;
             let pendingDeleteThreadId = null;
             let pendingDeleteSelectionThreadId = null;
             let pearlSelection = { threadId: null, start: null, end: null };
@@ -606,15 +595,17 @@
             function saveThreads() {
                 try {
                     localStorage.setItem('liseuse_threads_v1', JSON.stringify(threads));
-                    localStorage.setItem('liseuse_active_thread', activeThreadId);
+                    if (activeThreadId) localStorage.setItem('liseuse_active_thread', activeThreadId);
+                    else localStorage.removeItem('liseuse_active_thread');
                 } catch (_) {}
             }
 
             function getActiveThread() {
+                if (!threads.length) return null;
                 return threads.find(t => t.id === activeThreadId) || threads[0];
             }
 
-            // Sépare proprement le bloc titre et le bloc auteur/description pour créer une respiration narrative
+            // Sépare proprement le bloc titre et le bloc auteur pour créer une respiration narrative
             function getThreadIntroBlock(thread) {
                 if (!thread) return '';
                 const parts = [];
@@ -626,8 +617,12 @@
             function getValidHashesSet() {
                 const valid = new Set();
                 threads.forEach(t => {
+                    const name = (t.name || '').trim();
+                    const author = (t.desc || '').trim();
                     const intro = getThreadIntroBlock(t);
                     if (intro) valid.add(`title_${simpleHash(intro)}`);
+                    if (name) valid.add(`title_${simpleHash(name)}`);
+                    if (author) valid.add(`author_${simpleHash(author)}`);
 
                     const pearls = t.pearls.filter(p => p.text);
                     if (!pearls.length) return;
@@ -672,10 +667,11 @@
             }
 
             function renderBannerTitle(progressFraction = 0) {
+                if (!bannerThreadTitleBase || !bannerThreadTitleFill) return;
                 const t = getActiveThread();
-                if (!t || !bannerThreadTitleBase || !bannerThreadTitleFill) return;
-                bannerThreadTitleBase.textContent = t.name;
-                bannerThreadTitleFill.textContent = t.name;
+                const title = t ? t.name : 'Texte d\'exemple';
+                bannerThreadTitleBase.textContent = title;
+                bannerThreadTitleFill.textContent = title;
                 const pct = Math.max(0, Math.min(100, progressFraction * 100));
                 bannerThreadTitleFill.style.clipPath = `inset(0 ${100 - pct}% 0 0)`;
             }
@@ -740,21 +736,17 @@
                     .trim();
             }
 
-            async function speakThreadTitle(thread) {
-                if (!thread) return;
-                const announceText = getThreadIntroBlock(thread);
-                if (!announceText) return;
-                const titleHash = `title_${simpleHash(announceText)}`;
-
+            async function playSingleSpeechSegment(text, cacheKey) {
+                if (!text) return;
                 try {
-                    let blobs = await loadChunksFromDB(titleHash, 1);
+                    let blobs = await loadChunksFromDB(cacheKey, 1);
                     let blob = blobs[0];
                     if (!blob) {
                         if (radioNative.checked) {
                             await new Promise(resolve => {
                                 if (!('speechSynthesis' in window)) return resolve();
                                 window.speechSynthesis.cancel();
-                                const u = new SpeechSynthesisUtterance(announceText);
+                                const u = new SpeechSynthesisUtterance(text);
                                 u.lang = 'fr-FR';
                                 u.rate = parseFloat(rateSlider.value) || 1.0;
                                 u.onend = resolve;
@@ -766,8 +758,8 @@
                         const session = await ensurePiperSession((p) => {
                             if (p?.total) setStatus(`Préparation de l'annonce : ${Math.round((p.loaded / p.total) * 100)} %`, false, 'title_dl');
                         });
-                        blob = await session.predict(announceText);
-                        await saveChunkToDB(titleHash, 0, blob);
+                        blob = await session.predict(text);
+                        await saveChunkToDB(cacheKey, 0, blob);
                     }
                     await new Promise((resolve) => {
                         const url = URL.createObjectURL(blob);
@@ -780,13 +772,31 @@
                 } catch (_) {
                     if ('speechSynthesis' in window) {
                         await new Promise(resolve => {
-                            const u = new SpeechSynthesisUtterance(announceText);
+                            const u = new SpeechSynthesisUtterance(text);
                             u.lang = 'fr-FR';
                             u.onend = resolve;
                             u.onerror = resolve;
                             window.speechSynthesis.speak(u);
                         });
                     }
+                }
+            }
+
+            // Lit le titre, marque une vraie respiration (450 ms), puis lit l'auteur s'il est renseigné
+            async function speakThreadTitle(thread) {
+                if (!thread) return;
+                const titleText = (thread.name || '').trim();
+                const authorText = (thread.desc || '').trim();
+                if (!titleText && !authorText) return;
+
+                if (titleText) {
+                    await playSingleSpeechSegment(titleText, `title_${simpleHash(titleText)}`);
+                }
+                if (titleText && authorText) {
+                    await sleep(450);
+                }
+                if (authorText) {
+                    await playSingleSpeechSegment(authorText, `author_${simpleHash(authorText)}`);
                 }
             }
 
@@ -829,6 +839,13 @@
 
             function renderThreads() {
                 threadsContainer.innerHTML = '';
+                if (!threads.length) {
+                    threadsContainer.innerHTML = `<div class="rounded-2xl bg-[#111111] border border-[#333333] p-5 text-center text-sm text-[#BBBBBB]">
+                        Aucun fil pour le moment. Touchez <strong class="text-[#FFD600]">« + Créer un fil »</strong> pour commencer votre bibliothèque.
+                    </div>`;
+                    return;
+                }
+
                 threads.forEach(thread => {
                     const card = document.createElement('div');
                     card.className = `rounded-2xl bg-[#111111] border ${thread.id === activeThreadId ? 'border-[#FFD600]/80' : 'border-[#333333]'} p-4 flex flex-col gap-3`;
@@ -854,8 +871,14 @@
                         }).join('')
                         : `<span class="text-xs text-[#777777] italic">Aucune perle pour le moment.</span>`;
 
-                    const deleteBtn = thread.isDefault ? '' : `
-                        <button type="button" data-delete-thread="${thread.id}" aria-label="Supprimer le fil ${thread.name}" class="p-1.5 rounded-lg text-[#FF6B6B] hover:bg-[#2A1515] cursor-pointer" title="Supprimer ce fil">
+                    const editBtn = `
+                        <button type="button" data-edit-thread="${thread.id}" aria-label="Modifier le titre et l'auteur de ${thread.name}" class="p-1.5 rounded-lg text-[#FFD600] hover:bg-[#222222] cursor-pointer" title="Modifier titre / auteur">
+                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                        </button>
+                    `;
+
+                    const deleteBtn = `
+                        <button type="button" data-delete-thread="${thread.id}" aria-label="Supprimer le fil ${thread.name}" class="p-1.5 rounded-lg text-[#FFD600] hover:bg-[#222222] cursor-pointer" title="Supprimer ce fil">
                             <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
                         </button>
                     `;
@@ -865,7 +888,7 @@
                         : 'Lire';
 
                     const deleteSelBtn = (thread.open && hasSelection) ? `
-                        <button type="button" data-delete-sel-thread="${thread.id}" title="Supprimer la sélection" aria-label="Supprimer les pages sélectionnées" class="p-1.5 rounded-lg bg-[#2A1515] text-[#FF6B6B] border border-[#FF6B6B]/60 hover:bg-[#3E1D1D] tap-active cursor-pointer">
+                        <button type="button" data-delete-sel-thread="${thread.id}" title="Supprimer la sélection" aria-label="Supprimer les pages sélectionnées" class="p-1.5 rounded-lg bg-[#222222] text-[#FFD600] border border-[#FFD600]/60 hover:bg-[#333333] tap-active cursor-pointer">
                             <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
                         </button>
                     ` : '';
@@ -883,12 +906,13 @@
                                 <svg class="w-7 h-7 text-[#FFD600] shrink-0 mt-0.5" viewBox="0 0 24 24" fill="currentColor"><path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2z"/></svg>
                                 <div class="min-w-0">
                                     <div class="font-extrabold text-[#FFD600] text-lg leading-tight truncate">${thread.name}</div>
-                                    <div class="text-xs text-[#BBBBBB] mt-0.5">${thread.desc || 'Fil de lecture personnalisé.'}</div>
+                                    ${thread.desc ? `<div class="text-xs text-[#BBBBBB] mt-0.5 truncate">${thread.desc}</div>` : ''}
                                 </div>
                             </button>
-                            <div class="flex items-center gap-1.5 shrink-0">
+                            <div class="flex items-center gap-1 shrink-0">
                                 ${deleteSelBtn}
                                 ${smartPlayBtn}
+                                ${editBtn}
                                 ${deleteBtn}
                                 <button type="button" data-toggle-thread="${thread.id}" class="p-1 cursor-pointer">${chevron}</button>
                             </div>
@@ -920,7 +944,7 @@
                         t.open = !t.open;
                         saveThreads();
                         renderThreads();
-                        speakThreadTitle(t);
+                        if (t.open) speakThreadTitle(t);
                     });
                 });
                 threadsContainer.querySelectorAll('[data-play-thread]').forEach(btn => {
@@ -929,6 +953,19 @@
                         if (!t) return;
                         const sel = getSelectedRangeForThread(t.id);
                         launchThreadOrSelection(t, sel);
+                    });
+                });
+                threadsContainer.querySelectorAll('[data-edit-thread]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const t = threads.find(x => x.id === btn.dataset.editThread);
+                        if (!t) return;
+                        editingThreadId = t.id;
+                        threadModalTitle.textContent = 'Modifier le fil';
+                        btnConfirmCreateThread.textContent = 'Enregistrer';
+                        newThreadName.value = t.name || '';
+                        newThreadDesc.value = t.desc || '';
+                        createThreadModal.classList.remove('hidden');
+                        setTimeout(() => newThreadName.focus(), 80);
                     });
                 });
                 threadsContainer.querySelectorAll('[data-delete-sel-thread]').forEach(btn => {
@@ -992,35 +1029,63 @@
             }
 
             btnCreateThread.addEventListener('click', () => {
+                editingThreadId = null;
+                threadModalTitle.textContent = 'Nouveau fil de lecture';
+                btnConfirmCreateThread.textContent = 'Créer';
                 newThreadName.value = '';
                 newThreadDesc.value = '';
                 createThreadModal.classList.remove('hidden');
                 setTimeout(() => newThreadName.focus(), 80);
             });
-            btnCancelCreateThread.addEventListener('click', () => createThreadModal.classList.add('hidden'));
+            btnCancelCreateThread.addEventListener('click', () => {
+                editingThreadId = null;
+                createThreadModal.classList.add('hidden');
+            });
             btnConfirmCreateThread.addEventListener('click', async () => {
                 const name = newThreadName.value.trim() || `Fil de lecture ${String(threads.length + 1).padStart(2, '0')}`;
-                const desc = newThreadDesc.value.trim() || 'Fil créé pour ranger et organiser vos perles audio.';
+                const desc = newThreadDesc.value.trim();
+
+                if (editingThreadId) {
+                    const t = threads.find(x => x.id === editingThreadId);
+                    if (t) {
+                        t.name = name;
+                        t.desc = desc;
+                        saveThreads();
+                        renderThreads();
+                        renderBannerTitle(0);
+                        setStatus(`Fil « ${name} » mis à jour.`);
+                    }
+                    editingThreadId = null;
+                    createThreadModal.classList.add('hidden');
+                    if (t) await speakThreadTitle(t);
+                    return;
+                }
+
                 const id = `thread_${Date.now()}`;
-                const newThread = { id, name, desc, open: true, isDefault: false, pearls: [] };
-                threads.push(newThread);
+                const newThread = { id, name, desc, open: true, pearls: [] };
+                // Les nouveaux fils sont ajoutés en haut de la liste
+                threads.unshift(newThread);
                 activeThreadId = id;
                 saveThreads();
                 renderThreads();
                 renderBannerTitle(0);
                 createThreadModal.classList.add('hidden');
                 await speakThreadTitle(newThread);
-                setStatus(`Fil « ${name} » créé (annonce en cache).`);
+                setStatus(`Fil « ${name} » créé.`);
             });
 
             btnCancelDeleteThread.addEventListener('click', () => { pendingDeleteThreadId = null; deleteThreadModal.classList.add('hidden'); });
             btnConfirmDeleteThread.addEventListener('click', async () => {
                 if (pendingDeleteThreadId) {
-                    const threadToDelete = threads.find(t => t.id === pendingDeleteThreadId && !t.isDefault);
-                    const remainingThreads = threads.filter(t => t.id !== pendingDeleteThreadId || t.isDefault);
+                    const threadToDelete = threads.find(t => t.id === pendingDeleteThreadId);
+                    const remainingThreads = threads.filter(t => t.id !== pendingDeleteThreadId);
                     if (threadToDelete) {
+                        const name = (threadToDelete.name || '').trim();
+                        const author = (threadToDelete.desc || '').trim();
                         const titleText = getThreadIntroBlock(threadToDelete);
                         if (titleText) await deleteChunksByHash(`title_${simpleHash(titleText)}`);
+                        if (name) await deleteChunksByHash(`title_${simpleHash(name)}`);
+                        if (author) await deleteChunksByHash(`author_${simpleHash(author)}`);
 
                         const valid = threadToDelete.pearls.filter(p => p.text);
                         if (valid.length) {
@@ -1042,7 +1107,7 @@
                         }
                     }
                     threads = remainingThreads;
-                    if (!threads.some(t => t.id === activeThreadId)) activeThreadId = threads[0].id;
+                    activeThreadId = threads.length ? threads[0].id : null;
                     if (pearlSelection.threadId === pendingDeleteThreadId) pearlSelection = { threadId: null, start: null, end: null };
                     saveThreads();
                     renderThreads();
@@ -1868,6 +1933,7 @@
             async function handleImageFiles(files) {
                 if (!files.length) return;
                 const thread = getActiveThread();
+                if (!thread) { setStatus('Créez d’abord un fil de lecture.', true); return; }
                 const geminiKey = geminiApiKeyInput.value.trim();
                 const tryGemini = useGeminiApiCheckbox.checked && !!geminiKey;
 
