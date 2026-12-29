@@ -197,7 +197,7 @@
                 </svg>
                 <div class="flex items-baseline gap-2">
                     <h1 class="text-3xl sm:text-4xl font-black tracking-widest uppercase leading-none">LISEUSE</h1>
-                    <span class="text-xs font-extrabold tracking-normal opacity-75 leading-none">v3.9.25</span>
+                    <span class="text-xs font-extrabold tracking-normal opacity-75 leading-none">v3.9.26</span>
                 </div>
             </div>
             <button id="btnToggleMenu" type="button" aria-label="Ouvrir ou fermer le menu" class="h-full aspect-square flex items-center justify-center border-l-4 border-black text-black hover:bg-[#FFE44D] tap-active cursor-pointer shrink-0">
@@ -344,7 +344,7 @@
                                     </div>
                                 </label>
                             </div>
-                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.25-piper — NOIMG exclu &amp; retry auto</p>
+                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.26-piper — Diagnostic OCR</p>
                         </section>
 
                         <section class="slide-panel px-5 py-6 flex flex-col gap-4">
@@ -379,7 +379,7 @@
                                 </button>
                             </div>
 
-                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.25-piper — NOIMG exclu &amp; retry auto</p>
+                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.26-piper — Diagnostic OCR</p>
                         </section>
 
                     </div>
@@ -2284,7 +2284,16 @@
                     if (resp.ok) {
                         cachedGeminiModel = model;
                         const d = await resp.json();
-                        return (d?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
+                        const text = (d?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
+                        if (text) return text;
+
+                        // Récupération de la raison exacte du refus / réponse vide
+                        const blockReason = d?.promptFeedback?.blockReason;
+                        const finishReason = d?.candidates?.[0]?.finishReason;
+                        const reason = blockReason || finishReason || 'VIDE';
+                        const err = new Error(`Réponse vide (${reason})`);
+                        err.code = String(reason).slice(0, 12);
+                        throw err;
                     }
                     lastCode = String(resp.status);
                     if (resp.status === 429) {
