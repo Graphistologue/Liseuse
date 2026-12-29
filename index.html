@@ -197,7 +197,7 @@
                 </svg>
                 <div class="flex items-baseline gap-2">
                     <h1 class="text-3xl sm:text-4xl font-black tracking-widest uppercase leading-none">LISEUSE</h1>
-                    <span class="text-xs font-extrabold tracking-normal opacity-75 leading-none">v3.9.31</span>
+                    <span class="text-xs font-extrabold tracking-normal opacity-75 leading-none">v3.9.32</span>
                 </div>
             </div>
             <button id="btnToggleMenu" type="button" aria-label="Ouvrir ou fermer le menu" class="h-full aspect-square flex items-center justify-center border-l-4 border-black text-black hover:bg-[#FFE44D] tap-active cursor-pointer shrink-0">
@@ -267,7 +267,7 @@
                             <div class="pt-2 border-t border-[#2E2E2E] flex flex-col gap-2.5 pb-6">
                                 <button id="btnSampleText" type="button" class="w-full min-h-[48px] px-4 py-2.5 rounded-xl bg-[#1A1A1A] hover:bg-[#2A2A2A] text-[#FFD600] border border-[#FFD600] font-bold text-base cursor-pointer">Recharger le texte d'exemple</button>
                             </div>
-                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.31-piper — Anti-RECITATION niveau 4</p>
+                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.32-piper — Badge RECITATION persistant</p>
                         </section>
 
                         <section class="slide-panel px-5 py-5 flex flex-col gap-6 text-lg">
@@ -345,7 +345,7 @@
                                     </div>
                                 </label>
                             </div>
-                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.31-piper — Anti-RECITATION niveau 4</p>
+                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.32-piper — Badge RECITATION persistant</p>
                         </section>
 
                         <section class="slide-panel px-5 py-6 flex flex-col gap-4">
@@ -380,7 +380,7 @@
                                 </button>
                             </div>
 
-                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.31-piper — Anti-RECITATION niveau 4</p>
+                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.32-piper — Badge RECITATION persistant</p>
                         </section>
 
                     </div>
@@ -1123,8 +1123,9 @@
                                 effectiveStatus = !(p.text && p.text.trim()) ? 'image' : (p.status === 'audio' ? 'audio' : 'text');
                             }
                             const isBroken = effectiveStatus === 'image_broken' || effectiveStatus === 'text_broken';
-                            const borderClass = isBroken ? 'border-[#FF4D4D]' : 'border-[#FFD600]/60';
-                            const colorClass = isBroken ? 'text-[#FF4D4D]' : 'text-[#FFD600]';
+                            const isCensored = !isBroken && (p.censoredCount > 0 || (p.text && p.text.includes('filtre droits d\'auteur')));
+                            const borderClass = isBroken ? 'border-[#FF4D4D]' : (isCensored ? 'border-[#FF9F43]' : 'border-[#FFD600]/60');
+                            const colorClass = isBroken ? 'text-[#FF4D4D]' : (isCensored ? 'text-[#FF9F43]' : 'text-[#FFD600]');
                             const isSelected = sel && idx >= sel.min && idx <= sel.max;
                             const pct = Math.max(0, Math.min(100, Math.round(p.progress || 0)));
                             const iconKey = (isProc && effectiveStatus === 'text') ? 'audio' : effectiveStatus;
@@ -1137,7 +1138,7 @@
                             let metaLine3 = '';
 
                             if (effectiveStatus === 'text' || effectiveStatus === 'audio') {
-                                metaLine2 = (p.text || '').trim().slice(0, 14) || 'texte';
+                                metaLine2 = isCensored ? (p.censoredCount > 1 ? `⚠ RECIT.(${p.censoredCount})` : '⚠ RECIT.') : ((p.text || '').trim().slice(0, 14) || 'texte');
                             } else if (effectiveStatus === 'text_broken') {
                                 metaLine2 = p.errorCode || 'ERR';
                             } else if (effectiveStatus === 'image_broken') {
@@ -1157,8 +1158,8 @@
                                     <span class="absolute inset-0 flex items-center justify-center ${colorClass}">${iconSvg}</span>
                                     ${!isBroken ? `<span class="absolute inset-0 flex items-center justify-center bg-[#FFD600] text-black pointer-events-none" style="clip-path: inset(0 ${100 - pct}% 0 0);">${iconSvg}</span>` : ''}
                                 </button>
-                                <span class="text-[9px] font-black leading-none ${isBroken ? 'text-[#FF6B6B]' : 'text-[#FFD600]'} truncate max-w-full">${metaLine1}</span>
-                                <span class="text-[8px] font-bold leading-none ${effectiveStatus === 'text_broken' ? 'text-[#FF6B6B]' : 'text-[#BBBBBB]'} truncate max-w-full">${metaLine2}</span>
+                                <span class="text-[9px] font-black leading-none ${isBroken ? 'text-[#FF6B6B]' : (isCensored ? 'text-[#FF9F43]' : 'text-[#FFD600]')} truncate max-w-full">${metaLine1}</span>
+                                <span class="text-[8px] font-bold leading-none ${effectiveStatus === 'text_broken' ? 'text-[#FF6B6B]' : (isCensored ? 'text-[#FF9F43]' : 'text-[#BBBBBB]')} truncate max-w-full">${metaLine2}</span>
                                 ${metaLine3 ? `<span class="text-[7px] leading-none text-[#888888] truncate max-w-full">${metaLine3}</span>` : ''}
                             </div>`;
                         }).join('')
@@ -2491,6 +2492,7 @@
                                 pearl.textNorm = normalizeTextForDupCheck(text);
                                 pearl.status = 'text';
                                 pearl.errorCode = '';
+                                pearl.censoredCount = ocrMeta.censoredCount || 0;
                                 if (ocrMeta.hadRecitation) {
                                     setStatus(`OCR page ${i + 1} récupérée par découpe (${ocrMeta.censoredCount} zone(s) censurée(s)).`);
                                 }
