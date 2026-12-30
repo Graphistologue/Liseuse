@@ -197,7 +197,7 @@
                 </svg>
                 <div class="flex items-baseline gap-2">
                     <h1 class="text-3xl sm:text-4xl font-black tracking-widest uppercase leading-none">LISEUSE</h1>
-                    <span class="text-xs font-extrabold tracking-normal opacity-75 leading-none">v3.9.34</span>
+                    <span class="text-xs font-extrabold tracking-normal opacity-75 leading-none">v3.9.35</span>
                 </div>
             </div>
             <button id="btnToggleMenu" type="button" aria-label="Ouvrir ou fermer le menu" class="h-full aspect-square flex items-center justify-center border-l-4 border-black text-black hover:bg-[#FFE44D] tap-active cursor-pointer shrink-0">
@@ -267,7 +267,7 @@
                             <div class="pt-2 border-t border-[#2E2E2E] flex flex-col gap-2.5 pb-6">
                                 <button id="btnSampleText" type="button" class="w-full min-h-[48px] px-4 py-2.5 rounded-xl bg-[#1A1A1A] hover:bg-[#2A2A2A] text-[#FFD600] border border-[#FFD600] font-bold text-base cursor-pointer">Recharger le texte d'exemple</button>
                             </div>
-                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.34-piper — Fix décodage JPEG &amp; bouton OCR</p>
+                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.35-piper — Bouton OCR toujours visible</p>
                         </section>
 
                         <section class="slide-panel px-5 py-5 flex flex-col gap-6 text-lg">
@@ -345,7 +345,7 @@
                                     </div>
                                 </label>
                             </div>
-                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.34-piper — Fix décodage JPEG &amp; bouton OCR</p>
+                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.35-piper — Bouton OCR toujours visible</p>
                         </section>
 
                         <section class="slide-panel px-5 py-6 flex flex-col gap-4">
@@ -380,7 +380,7 @@
                                 </button>
                             </div>
 
-                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.34-piper — Fix décodage JPEG &amp; bouton OCR</p>
+                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.35-piper — Bouton OCR toujours visible</p>
                         </section>
 
                     </div>
@@ -639,7 +639,7 @@
                 if (p.noDate || p.status === 'image_broken') return false;
                 if (p.errorCode === 'NOIMG') return false;
                 if (p.status !== 'image' && p.status !== 'text_broken') return false;
-                return !!(p.imgHash && !String(p.imgHash).startsWith('err_'));
+                return true;
             }
 
             async function getExifTakenAt(file) {
