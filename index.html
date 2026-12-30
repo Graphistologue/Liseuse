@@ -197,7 +197,7 @@
                 </svg>
                 <div class="flex items-baseline gap-2">
                     <h1 class="text-3xl sm:text-4xl font-black tracking-widest uppercase leading-none">LISEUSE</h1>
-                    <span class="text-xs font-extrabold tracking-normal opacity-75 leading-none">v3.9.32</span>
+                    <span class="text-xs font-extrabold tracking-normal opacity-75 leading-none">v3.9.33</span>
                 </div>
             </div>
             <button id="btnToggleMenu" type="button" aria-label="Ouvrir ou fermer le menu" class="h-full aspect-square flex items-center justify-center border-l-4 border-black text-black hover:bg-[#FFE44D] tap-active cursor-pointer shrink-0">
@@ -267,7 +267,7 @@
                             <div class="pt-2 border-t border-[#2E2E2E] flex flex-col gap-2.5 pb-6">
                                 <button id="btnSampleText" type="button" class="w-full min-h-[48px] px-4 py-2.5 rounded-xl bg-[#1A1A1A] hover:bg-[#2A2A2A] text-[#FFD600] border border-[#FFD600] font-bold text-base cursor-pointer">Recharger le texte d'exemple</button>
                             </div>
-                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.32-piper — Badge RECITATION persistant</p>
+                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.33-piper — Fix bouton OCR réimport</p>
                         </section>
 
                         <section class="slide-panel px-5 py-5 flex flex-col gap-6 text-lg">
@@ -345,7 +345,7 @@
                                     </div>
                                 </label>
                             </div>
-                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.32-piper — Badge RECITATION persistant</p>
+                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.33-piper — Fix bouton OCR réimport</p>
                         </section>
 
                         <section class="slide-panel px-5 py-6 flex flex-col gap-4">
@@ -380,7 +380,7 @@
                                 </button>
                             </div>
 
-                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.32-piper — Badge RECITATION persistant</p>
+                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.33-piper — Fix bouton OCR réimport</p>
                         </section>
 
                     </div>
@@ -639,7 +639,7 @@
                 if (p.noDate || p.status === 'image_broken') return false;
                 if (p.errorCode === 'NOIMG') return false;
                 if (p.status !== 'image' && p.status !== 'text_broken') return false;
-                return !!(p.imgHash && !String(p.imgHash).startsWith('err_'));
+                return !String(p.imgHash || '').startsWith('err_');
             }
 
             async function getExifTakenAt(file) {
@@ -2030,7 +2030,6 @@
                 const geminiKey = geminiApiKeyInput.value.trim();
                 const useGemini = useGeminiTtsCheckbox.checked && !!geminiKey;
 
-                // Mode 100 % par perle (aucun hash global du fil)
                 if (activePlaylistPearls && activePlaylistPearls.length > 0) {
                     const nextChunks = [];
                     const nextMeta = [];
@@ -2085,7 +2084,6 @@
                     return;
                 }
 
-                // Repli pour texte d'exemple autonome
                 currentTextHash = simpleHash(clean);
                 const split = splitTextGeneric(clean, CHUNK_TARGET_LEN);
                 textChunks = split.chunks;
@@ -2328,7 +2326,6 @@
                         const text = (d?.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
                         if (text) return text;
 
-                        // Récupération de la raison exacte du refus / réponse vide
                         const blockReason = d?.promptFeedback?.blockReason;
                         const finishReason = d?.candidates?.[0]?.finishReason;
                         const reason = blockReason || finishReason || 'VIDE';
@@ -2367,7 +2364,6 @@
                 throw finalErr;
             }
 
-            // Découpe verticale d'une image JPEG en dataURL (avec un léger chevauchement)
             function cropDataUrlVertical(dataUrl, yStartFrac, yEndFrac) {
                 return new Promise((resolve, reject) => {
                     const img = new Image();
@@ -2392,7 +2388,6 @@
                 });
             }
 
-            // OCR Gemini avec dichotomie récursive automatique en cas de RECITATION
             async function extractTextWithGeminiRecursive(dataUrl, geminiKey, label = 'page entière', depth = 0, maxDepth = 4) {
                 try {
                     const text = await extractTextWithGemini(dataUrl, geminiKey);
@@ -2537,7 +2532,6 @@
                 const pendingItems = [];
                 let replacedCount = 0;
 
-                // PHASE 1 : métadonnées uniquement (ultra rapide, sans saturation mémoire)
                 for (let i = 0; i < files.length; i++) {
                     const file = files[i];
                     const fname = file.name || `img_${i + 1}`;
@@ -2546,7 +2540,6 @@
                     const hasMeta = !!(exifTs || fileSeq !== null);
                     const dateSource = exifTs ? 'EXIF' : (fileSeq !== null ? 'NOM' : '');
 
-                    // Remplacer une ancienne perle cassée (NOIMG ou image_broken) portant le même nom
                     const brokenMatchIdx = thread.pearls.findIndex(p =>
                         p.fileName === fname &&
                         !(p.text && p.text.trim()) &&
@@ -2580,7 +2573,6 @@
                 saveThreads();
                 renderThreads();
 
-                // PHASE 2 : préparation canvas & stockage IndexedDB une par une
                 let decodeOkCount = 0;
                 let decodeErrCount = 0;
                 for (let i = 0; i < pendingItems.length; i++) {
@@ -2642,7 +2634,6 @@
                 currentText = SAMPLE_TEXT;
             }
             readerText.textContent = currentText;
-            // v3.9.27 : plus de régénération automatique au rechargement de la page
             setButtonProgress(0, false);
             setStatus('Prêt. Touchez « Générer les audios » ou « Lire ».');
         });
