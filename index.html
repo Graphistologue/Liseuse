@@ -197,7 +197,7 @@
                 </svg>
                 <div class="flex items-baseline gap-2">
                     <h1 class="text-3xl sm:text-4xl font-black tracking-widest uppercase leading-none">LISEUSE</h1>
-                    <span class="text-xs font-extrabold tracking-normal opacity-75 leading-none">v3.9.35</span>
+                    <span class="text-xs font-extrabold tracking-normal opacity-75 leading-none">v3.9.37</span>
                 </div>
             </div>
             <button id="btnToggleMenu" type="button" aria-label="Ouvrir ou fermer le menu" class="h-full aspect-square flex items-center justify-center border-l-4 border-black text-black hover:bg-[#FFE44D] tap-active cursor-pointer shrink-0">
@@ -267,7 +267,7 @@
                             <div class="pt-2 border-t border-[#2E2E2E] flex flex-col gap-2.5 pb-6">
                                 <button id="btnSampleText" type="button" class="w-full min-h-[48px] px-4 py-2.5 rounded-xl bg-[#1A1A1A] hover:bg-[#2A2A2A] text-[#FFD600] border border-[#FFD600] font-bold text-base cursor-pointer">Recharger le texte d'exemple</button>
                             </div>
-                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.35-piper — Bouton OCR toujours visible</p>
+                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.37-piper — Boutons édition et suppression en pied de carte</p>
                         </section>
 
                         <section class="slide-panel px-5 py-5 flex flex-col gap-6 text-lg">
@@ -345,7 +345,7 @@
                                     </div>
                                 </label>
                             </div>
-                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.35-piper — Bouton OCR toujours visible</p>
+                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.37-piper — Boutons édition et suppression en pied de carte</p>
                         </section>
 
                         <section class="slide-panel px-5 py-6 flex flex-col gap-4">
@@ -380,7 +380,7 @@
                                 </button>
                             </div>
 
-                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.35-piper — Bouton OCR toujours visible</p>
+                            <p class="text-xs text-[#777777] text-center pt-2 pb-6">v3.9.37-piper — Boutons édition et suppression en pied de carte</p>
                         </section>
 
                     </div>
@@ -559,6 +559,15 @@
                 text_broken: `<svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M12 9v4"/><circle cx="12" cy="17" r="0.8" fill="currentColor"/></svg>`,
                 audio: `<svg class="w-7 h-7" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M2.8 14v-3.2a9.2 9.2 0 0 1 18.4 0V14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M13.2 7.2H9a1.4 1.4 0 0 0-1.4 1.4v9.8A1.4 1.4 0 0 0 9 19.8h6a1.4 1.4 0 0 0 1.4-1.4v-8L13.2 7.2zm-.4 3.8V8.1l2.8 2.9h-2.8zm-3.6 2.8h5.6v1.2H9.2v-1.2zm0 2.6h5.6v1.2H9.2v-1.2z" fill="currentColor"/><rect x="3.2" y="10.8" width="2.8" height="6.4" rx="1.2" fill="currentColor"/><rect x="18" y="10.8" width="2.8" height="6.4" rx="1.2" fill="currentColor"/></svg>`
             };
+
+            function escapeHtml(str) {
+                return String(str || '')
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+            }
 
             let threads = [];
             try {
@@ -1101,6 +1110,9 @@
                 }
 
                 threads.forEach(thread => {
+                    const safeName = escapeHtml(thread.name);
+                    const safeDesc = escapeHtml(thread.desc);
+
                     const card = document.createElement('div');
                     card.className = `rounded-2xl bg-[#111111] border ${thread.id === activeThreadId ? 'border-[#FFD600]/80' : 'border-[#333333]'} p-4 flex flex-col gap-3`;
 
@@ -1138,9 +1150,9 @@
                             let metaLine3 = '';
 
                             if (effectiveStatus === 'text' || effectiveStatus === 'audio') {
-                                metaLine2 = isCensored ? (p.censoredCount > 1 ? `⚠ RECIT.(${p.censoredCount})` : '⚠ RECIT.') : ((p.text || '').trim().slice(0, 14) || 'texte');
+                                metaLine2 = isCensored ? (p.censoredCount > 1 ? `⚠ RECIT.(${p.censoredCount})` : '⚠ RECIT.') : (escapeHtml((p.text || '').trim().slice(0, 14)) || 'texte');
                             } else if (effectiveStatus === 'text_broken') {
-                                metaLine2 = p.errorCode || 'ERR';
+                                metaLine2 = escapeHtml(p.errorCode || 'ERR');
                             } else if (effectiveStatus === 'image_broken') {
                                 metaLine2 = '?.?';
                                 metaLine3 = '?.?';
@@ -1166,13 +1178,14 @@
                         : `<span class="text-xs text-[#777777] italic">Aucune perle pour le moment.</span>`;
 
                     const editBtn = `
-                        <button type="button" data-edit-thread="${thread.id}" aria-label="Modifier le titre et l'auteur de ${thread.name}" class="p-1.5 rounded-lg text-[#FFD600] hover:bg-[#222222] cursor-pointer" title="Modifier titre / auteur">
-                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                        <button type="button" data-edit-thread="${thread.id}" aria-label="Modifier le titre et l'auteur de ${safeName}" class="px-3 py-1.5 rounded-lg text-[#FFD600] hover:bg-[#222222] cursor-pointer flex items-center gap-1.5 text-xs font-bold" title="Modifier titre / auteur">
+                            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                            <span>Modifier</span>
                         </button>
                     `;
 
                     const deleteBtn = `
-                        <button type="button" data-delete-thread="${thread.id}" aria-label="Supprimer le fil ${thread.name}" class="p-1.5 rounded-lg text-[#FFD600] hover:bg-[#222222] cursor-pointer" title="Supprimer ce fil">
+                        <button type="button" data-delete-thread="${thread.id}" aria-label="Supprimer le fil ${safeName}" class="p-1.5 rounded-lg text-[#FFD600] hover:bg-[#222222] cursor-pointer" title="Supprimer ce fil">
                             <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
                         </button>
                     `;
@@ -1221,13 +1234,11 @@
                             <button type="button" data-toggle-thread="${thread.id}" class="flex items-start gap-2.5 text-left flex-1 cursor-pointer min-w-0">
                                 <svg class="w-7 h-7 text-[#FFD600] shrink-0 mt-0.5" viewBox="0 0 24 24" fill="currentColor"><path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2z"/></svg>
                                 <div class="min-w-0">
-                                    <div class="font-extrabold text-[#FFD600] text-lg leading-tight truncate">${thread.name}</div>
-                                    ${thread.desc ? `<div class="text-xs text-[#BBBBBB] mt-0.5 truncate">${thread.desc}</div>` : ''}
+                                    <div class="font-extrabold text-[#FFD600] text-lg leading-tight truncate">${safeName}</div>
+                                    ${safeDesc ? `<div class="text-xs text-[#BBBBBB] mt-0.5 truncate">${safeDesc}</div>` : ''}
                                 </div>
                             </button>
                             <div class="flex items-center gap-1 shrink-0">
-                                ${editBtn}
-                                ${deleteBtn}
                                 <button type="button" data-toggle-thread="${thread.id}" class="p-1 cursor-pointer">${chevron}</button>
                             </div>
                         </div>
@@ -1252,6 +1263,10 @@
                                 </button>
                             </div>
                         ` : ''}
+                        <div class="flex items-center justify-center gap-6 pt-1.5 border-t border-[#222222]">
+                            ${editBtn}
+                            ${deleteBtn}
+                        </div>
                     `;
                     threadsContainer.appendChild(card);
                 });
@@ -1388,8 +1403,27 @@
                 if (editingThreadId) {
                     const t = threads.find(x => x.id === editingThreadId);
                     if (t) {
+                        const oldName = (t.name || '').trim();
+                        const oldDesc = (t.desc || '').trim();
+                        const oldIntro = getThreadIntroBlock(t);
+
                         t.name = name;
                         t.desc = desc;
+
+                        const others = threads.filter(x => x.id !== t.id);
+                        const stillUsed = (val, getter) => others.some(x => getter(x) === val);
+                        const newIntro = getThreadIntroBlock(t);
+
+                        if (oldIntro && oldIntro !== newIntro && !stillUsed(oldIntro, getThreadIntroBlock)) {
+                            await deleteChunksByHash(`title_${simpleHash(oldIntro)}`);
+                        }
+                        if (oldName && oldName !== name && !stillUsed(oldName, x => (x.name || '').trim())) {
+                            await deleteChunksByHash(`title_${simpleHash(oldName)}`);
+                        }
+                        if (oldDesc && oldDesc !== desc && !stillUsed(oldDesc, x => (x.desc || '').trim())) {
+                            await deleteChunksByHash(`author_${simpleHash(oldDesc)}`);
+                        }
+
                         saveThreads();
                         renderThreads();
                         renderBannerTitle(0);
@@ -1658,7 +1692,7 @@
                     }
                     if (detectedOrphanLastText) {
                         lines.push(`<div class="text-[#FFD600] font-bold mt-1">Texte résiduel orphelin :</div>`);
-                        lines.push(`<div>• liseuse_last_text (${lastSaved.slice(0, 60).replace(/\s+/g, ' ')}...)</div>`);
+                        lines.push(`<div>• liseuse_last_text (${escapeHtml(lastSaved.slice(0, 60).replace(/\s+/g, ' '))}...)</div>`);
                     }
 
                     if (lines.length === 0) {
@@ -1668,7 +1702,7 @@
                         btnDeleteOrphans.classList.remove('hidden');
                     }
                 } catch (err) {
-                    orphanReport.innerHTML = `<div class="text-[#FF6B6B]">Erreur lors de l'analyse : ${err?.message || err}</div>`;
+                    orphanReport.innerHTML = `<div class="text-[#FF6B6B]">Erreur lors de l'analyse : ${escapeHtml(err?.message || err)}</div>`;
                 }
             });
 
@@ -1695,7 +1729,7 @@
                     orphanReport.innerHTML = `<div class="text-[#4ADE80] font-bold">✓ Nettoyage terminé : ${totalAudio} bloc(s) audio supprimé(s)${hadText ? ' + texte résiduel effacé' : ''}.</div>`;
                     setStatus(`Cache nettoyé (${totalAudio} bloc(s) audio orphelin(s) supprimé(s)).`);
                 } catch (err) {
-                    orphanReport.innerHTML = `<div class="text-[#FF6B6B]">Erreur lors de la suppression : ${err?.message || err}</div>`;
+                    orphanReport.innerHTML = `<div class="text-[#FF6B6B]">Erreur lors de la suppression : ${escapeHtml(err?.message || err)}</div>`;
                 }
             });
 
@@ -2251,7 +2285,6 @@
                     } catch (_) {}
                 }
 
-                // Repli direct FileReader sans canvas : ne bloque plus les très grosses photos JPEG
                 const rawDataUrl = await new Promise((resolve, reject) => {
                     const reader = new FileReader();
                     reader.onload = () => resolve(reader.result);
